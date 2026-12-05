@@ -6,7 +6,7 @@ using UnityEngine;
 /// Pokrece nasumican efekat kad igrac pojede pecurku (GameEvents.MushroomEaten).
 /// Efekti: Heal (odmah), Flip (naopacke), Mirror (ogledalo), Swap (zamena), Ladders (merdevine), Quake (zemljotres).
 ///  - isti efekat nikad dva puta zaredom
-///  - samo jedan efekat odjednom: pecurka dok traje efekat samo vraca glad
+///  - samo jedan efekat odjednom: nova pecurka prekida aktivni efekat i pokrece novi
 ///  - nista se ne pokrece ako je gorila (ili igrac) mrtva
 ///  - efekat traje u skaliranom vremenu (pauza zaustavlja i efekat)
 ///  - na BossDied, PlayerDied i kad igra vise nije Playing: odmah End() aktivnog efekta (sve se vrati)
@@ -73,7 +73,12 @@ public class EffectManager : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    void OnMushroomEaten(Vector3 pos) { StartRandom(); }
+    void OnMushroomEaten(Vector3 pos)
+    {
+        // nova pecurka prekida efekat koji traje i pokrece novi
+        StopActive();
+        StartRandom();
+    }
 
     void OnGameState(GameState s)
     {
@@ -100,7 +105,6 @@ public class EffectManager : MonoBehaviour
 
     bool CanStart()
     {
-        // TODO(dogovor): efekat dok traje drugi (8.6) - nova pecurka samo vraca glad
         if (running || !Playing) return false;
         if (GorillaDead()) return false;
         PlayerStats ps = FindPlayerStats();

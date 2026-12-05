@@ -84,6 +84,8 @@ public class GameConfig : ScriptableObject
     public float barrelRestChance = 0.12f;     // sansa po sekundi da stane
     public float barrelRestLifetime = 12f;     // bure koje miruje nestane posle ovoliko s (0 = nikad)
     public bool barrelBreaksOnHit = true;      // bure koje udari igraca se razbije
+    public float barrelLadderChance = 0.35f;   // sansa da bure krene niz merdevine kad naidje na njih (0..1)
+    public float barrelLadderSpeed = 1.8f;     // brzina spustanja niz merdevine
 
     [Header("Dev B - gorila")]
     public float gorillaThrowIntervalMin = 1.8f;

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameConfig
   moveSpeed: 3
   carrySpeed: 2.2
-  jumpVelocity: 7
+  jumpVelocity: 8.5
   climbSpeed: 2.5
   maxHealth: 100
   invulnTime: 1

@@ -38,6 +38,12 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     Climbable ladder;          // merdevine na kojima smo sada (null = ne penjemo se)
 
     bool swapMode;
+
+    // skok: glava prolazi kroz sprat iznad, ali na njega ne moze da se doskoci
+    // (na gornji sprat se ide samo merdevinama)
+    bool jumpPassThrough;
+    float jumpFloorY;
+    const float JumpLandTolerance = 0.3f;
     Vector3 swapReturnPos;
 
     public bool IsGrounded { get; private set; }
@@ -107,8 +113,16 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
 
         if (IsClimbing) { ClimbStep(cfg); return; }
 
+        // u padu, kad se spustimo blizu visine odakle smo skocili i telo vise nije
+        // u spratu iznad, platforme opet drze igraca (inace bi ga sprat iznad "zakacio")
+        if (jumpPassThrough && rb.GetVel().y <= 0f && Feet <= jumpFloorY + JumpLandTolerance)
+        {
+            if (!BodyInsidePlatform() || Feet <= jumpFloorY - 0.15f) EndJumpPassThrough();
+        }
+
         IsGrounded = CheckGround();
         wasGrounded = IsGrounded;
+
 
         float input = CanAct ? MoveX : 0f;
         float speed = (carry != null && carry.IsCarrying) ? cfg.carrySpeed : cfg.moveSpeed;
@@ -125,6 +139,7 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
             rb.gravityScale = baseGravity;
             Vector2 v = rb.GetVel();
             v.x = input * speed;
+            if (jumpPassThrough) v.y += Physics2D.gravity.y * baseGravity * Time.fixedDeltaTime; // Kinematic nema gravitaciju
             rb.SetVel(v);
         }
     }
@@ -132,6 +147,7 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     bool CheckGround()
     {
         if (jumpLock > 0f || groundCheck == null) return false;
+        if (jumpPassThrough) return false; // u skoku ne stojimo na spratu iznad
         // dok letimo nagore kroz platformu, ne racuna se kao tlo
         if (!wasGrounded && rb.GetVel().y > 0.1f) return false;
 
@@ -152,13 +168,48 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
         jumpLock = 0.15f;
         IsGrounded = false;
         wasGrounded = false;
+        jumpFloorY = Feet;
+        jumpPassThrough = true;
+        // u skoku je telo Kinematic (kao na merdevinama): grane ga ne mogu zakaciti,
+        // a gravitaciju racunamo sami u FixedUpdate
+        rb.bodyType = RigidbodyType2D.Kinematic;
+        rb.SetVel(v);
         GameEvents.RaiseJumped();
+    }
+
+    /// <summary>Da li se telo igraca (bez stopala) preklapa sa nekom platformom.</summary>
+    bool BodyInsidePlatform()
+    {
+        Collider2D col = bodyCol != null ? bodyCol : (bodyCol = GetComponent<Collider2D>());
+        if (col == null) return false;
+        Bounds b = col.bounds;
+        float bottom = b.min.y + 0.12f; // tlo ispod stopala se ne racuna
+        float top = b.max.y + 0.02f;
+        if (top <= bottom) return false;
+        Vector2 center = new Vector2(b.center.x, (bottom + top) * 0.5f);
+        Vector2 size = new Vector2(b.size.x * 0.9f, top - bottom);
+        Collider2D[] hits = Physics2D.OverlapBoxAll(center, size, 0f, groundMask);
+        foreach (Collider2D h in hits)
+            if (h != null && !h.isTrigger) return true;
+        return false;
+    }
+
+    void EndJumpPassThrough()
+    {
+        if (!jumpPassThrough) return;
+        jumpPassThrough = false;
+        if (IsClimbing) return;
+        Vector2 v = rb.GetVel();
+        rb.bodyType = RigidbodyType2D.Dynamic;
+        rb.gravityScale = baseGravity;
+        rb.SetVel(v);
     }
 
     // ---------------- penjanje ----------------
 
     void StartClimb(Climbable l)
     {
+        jumpPassThrough = false; // penjanje samo upravlja sudaranjem sa platformama
         ladder = l;
         IsGrounded = false;
         rb.gravityScale = 0f;
@@ -269,6 +320,7 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
 
     void Teleport(Vector3 pos)
     {
+        EndJumpPassThrough();
         rb.position = pos;
         transform.position = pos;
         rb.SetVel(Vector2.zero);

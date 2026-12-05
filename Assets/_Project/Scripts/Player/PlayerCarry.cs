@@ -45,7 +45,50 @@ public class PlayerCarry : MonoBehaviour
             int l = LayerMask.NameToLayer("Barrel");
             if (l >= 0) barrelMask = 1 << l;
         }
+        EnsureArrowSprite();
         RefreshVisuals();
+    }
+
+    /// <summary>
+    /// Strelica u sceni nema vidljiv sprite, pa je ovde nacrtamo u kodu:
+    /// zuta strelica koja gleda NAGORE, pivot na dnu (tako je njise ArrowPivot).
+    /// </summary>
+    void EnsureArrowSprite()
+    {
+        if (arrowPivot == null) return;
+        SpriteRenderer sr = arrowPivot.GetComponentInChildren<SpriteRenderer>(true);
+        if (sr == null)
+        {
+            GameObject go = new GameObject("Arrow");
+            go.transform.SetParent(arrowPivot, false);
+            sr = go.AddComponent<SpriteRenderer>();
+            sr.color = new Color(1f, 0.9f, 0.2f, 1f);
+            sr.sortingOrder = 10;
+        }
+
+        const int w = 15, h = 40, head = 12, shaft = 5;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        int mid = w / 2;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                bool on;
+                if (y < h - head) on = Mathf.Abs(x - mid) <= shaft / 2;          // drska
+                else on = Mathf.Abs(x - mid) <= (h - 1 - y) * mid / (head - 1); // vrh (trougao)
+                tex.SetPixel(x, y, on ? Color.white : clear);
+            }
+        }
+        tex.Apply();
+
+        sr.sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0f), 32f);
+        sr.drawMode = SpriteDrawMode.Simple;
+        sr.transform.localPosition = Vector3.zero;
+        sr.transform.localRotation = Quaternion.identity;
+        sr.transform.localScale = Vector3.one;
     }
 
     void Update()

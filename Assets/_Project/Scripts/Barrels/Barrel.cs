@@ -65,6 +65,13 @@ public class Barrel : MonoBehaviour, IPickupBarrel
     bool okRolling, okResting;
 
     bool launched, resting, stopping, gone, counted;
+
+    // spustanje niz merdevine (kao u Donkey Kongu)
+    Climbable ladderDown;                       // merdevine niz koje se sada spusta (null = ne)
+    readonly System.Collections.Generic.HashSet<Climbable> ladderDecided =
+        new System.Collections.Generic.HashSet<Climbable>();
+    float prevX;
+    bool hasPrevX;
     int dir = 1;
     float speed, targetSpeed;
     float rollTime, stopTimer, stuckTimer, restTime;
@@ -145,6 +152,8 @@ public class Barrel : MonoBehaviour, IPickupBarrel
         float dt = Time.fixedDeltaTime;
         rollTime += dt;
 
+        if (ladderDown != null) { LadderStep(c, dt); return; }
+
         Vector2 normal;
         bool grounded = CheckGround(out normal);
 
@@ -162,7 +171,10 @@ public class Barrel : MonoBehaviour, IPickupBarrel
             if (stopTimer >= stopTime && grounded) { Rest(); return; }
         }
 
-        if (!grounded) return; // u vazduhu radi samo gravitacija
+        if (!grounded) { hasPrevX = false; return; } // u vazduhu radi samo gravitacija
+
+        // naislo na vrh merdevina? ponekad krene niz njih
+        if (!stopping && TryStartLadder(c)) return;
 
         // na kosini uvek nizbrdo: normala nagnuta udesno = grana se spusta udesno
         if (Vector2.Angle(normal, Vector2.up) > slopeMinAngle) dir = normal.x > 0f ? 1 : -1;
@@ -187,6 +199,58 @@ public class Barrel : MonoBehaviour, IPickupBarrel
         }
     }
 
+    // ---------------- merdevine ----------------
+
+    bool TryStartLadder(GameConfig c)
+    {
+        float x = rb.position.x;
+        float px = hasPrevX ? prevX : x;
+        prevX = x;
+        hasPrevX = true;
+
+        float bottom = col != null ? col.bounds.min.y : rb.position.y;
+        for (int i = 0; i < Climbable.All.Count; i++)
+        {
+            Climbable l = Climbable.All[i];
+            if (l == null || !l.isActiveAndEnabled || ladderDecided.Contains(l)) continue;
+            if (Mathf.Abs(bottom - l.TopY) > 0.4f) continue;           // nije vrh ovih merdevina
+            float lx = l.CenterX;
+            bool crossed = (px - lx) * (x - lx) <= 0f || Mathf.Abs(x - lx) < 0.05f;
+            if (!crossed) continue;
+
+            ladderDecided.Add(l);                                       // svake merdevine samo jednom
+            if (Random.value >= c.barrelLadderChance) continue;
+
+            ladderDown = l;
+            rb.SetVel(Vector2.zero);
+            rb.angularVelocity = 0f;
+            rb.bodyType = RigidbodyType2D.Kinematic;                    // prolazi kroz granu ispod sebe
+            rb.position = new Vector2(lx, rb.position.y);
+            return true;
+        }
+        return false;
+    }
+
+    void LadderStep(GameConfig c, float dt)
+    {
+        Climbable l = ladderDown;
+        if (l == null || !l.isActiveAndEnabled) { EndLadder(); return; } // merdevine nestale -> padne
+
+        float target = l.BottomY + Radius + 0.02f;                      // centar bureta na donjoj grani
+        float y = Mathf.MoveTowards(rb.position.y, target, c.barrelLadderSpeed * dt);
+        rb.MovePosition(new Vector2(l.CenterX, y));
+        if (y <= target + 0.001f) EndLadder();
+    }
+
+    void EndLadder()
+    {
+        ladderDown = null;
+        hasPrevX = false;
+        rb.bodyType = RigidbodyType2D.Dynamic;
+        dir = -dir;                                                     // dole krene na drugu stranu
+        rb.SetVel(new Vector2(dir * targetSpeed, 0f));
+    }
+
     bool CheckGround(out Vector2 normal)
     {
         normal = Vector2.up;
@@ -201,6 +265,7 @@ public class Barrel : MonoBehaviour, IPickupBarrel
     void Rest()
     {
         if (resting || gone) return;
+        if (ladderDown != null) EndLadder();
         resting = true;
         stopping = false;
         restTime = 0f;
