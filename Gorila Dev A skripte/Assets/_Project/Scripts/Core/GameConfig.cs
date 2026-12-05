@@ -77,6 +77,33 @@ public class GameConfig : ScriptableObject
     public float laddersDuration = 3.3f;
     public float quakeDuration = 2.8f;
 
+    [Header("Dev B - bure")]
+    public float barrelSpeedMin = 2f;          // zalet (nasumicno izmedju min i max)
+    public float barrelSpeedMax = 4f;
+    public float barrelMinRollTime = 1.5f;     // pre ovoga bure ne moze da stane
+    public float barrelRestChance = 0.12f;     // sansa po sekundi da stane
+    public float barrelRestLifetime = 12f;     // bure koje miruje nestane posle ovoliko s (0 = nikad)
+    public bool barrelBreaksOnHit = true;      // bure koje udari igraca se razbije
+
+    [Header("Dev B - gorila")]
+    public float gorillaThrowIntervalMin = 1.8f;
+    public float gorillaThrowIntervalMax = 3.5f;
+    public float gorillaThrowSpeedupPerLevel = 0.15f; // interval kraci po nivou
+    public float swapGorillaWalkSpeed = 1.5f;
+    public float swapGorillaThrowInterval = 1.6f;
+    public float swapGorillaArcHeight = 2f;    // koliko iznad vise tacke ide vrh luka gorilinog bureta
+
+    [Header("Dev B - efekti")]
+    public int healAmount = 15;
+    public float laddersHiddenTime = 1f;       // koliko su merdevine sakrivene pre nego sto se pojave
+    public int quakeSegmentsToBreak = 4;
+    public int quakeDebrisCount = 6;
+    public int debrisDamage = 10;              // 0 = ostaci ne nanose stetu
+    public float quakeShakeStrength = 0.15f;
+
+    [Header("Dev B - zvuk")]
+    public int strongHitThreshold = 30;        // od ove stete pogodak gorile ima jak zvuk
+
     [Header("Skor")]
     public int scorePerDamage = 10;
     public int scoreMushroom = 50;
