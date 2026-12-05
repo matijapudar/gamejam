@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2175d17bd02007446a3f99c87080ccaf, type: 3}
+  m_Name: GameConfig
+  m_EditorClassIdentifier: Assembly-CSharp::GameConfig
+  moveSpeed: 3
+  carrySpeed: 2.2
+  jumpVelocity: 7
+  climbSpeed: 2.5
+  maxHealth: 100
+  invulnTime: 1
+  maxHunger: 100
+  hungerDrainAmount: 5
+  hungerDrainInterval: 2
+  starveDamage: 3
+  starveInterval: 1
+  hungryWarning: 25
+  mushroomHunger: 45
+  mushroomPickupRadius: 0.6
+  pickupRadius: 0.7
+  thrownSpeed: 12
+  thrownGravityScale: 0.6
+  thrownLifetime: 3
+  swapThrowCooldown: 0.3
+  aimSwingAngle: 77
+  aimSwingSpeed: 5
+  damageBase: 46
+  damagePerUnit: 1.3
+  damageMin: 6
+  damageMax: 40
+  bossAimOffset: {x: 0, y: 1.5}
+  barrelDamage: 20
+  gorillaThrowDamage: 15
+  bossMaxHealth: 150
+  bossHealthPerLevel: 50
+  flipDuration: 8
+  swapDuration: 9
+  mirrorDuration: 8
+  laddersDuration: 3.3
+  quakeDuration: 2.8
+  barrelSpeedMin: 2
+  barrelSpeedMax: 4
+  barrelMinRollTime: 1.5
+  barrelRestChance: 0.12
+  barrelRestLifetime: 12
+  barrelBreaksOnHit: 1
+  gorillaThrowIntervalMin: 1.8
+  gorillaThrowIntervalMax: 3.5
+  gorillaThrowSpeedupPerLevel: 0.15
+  swapGorillaWalkSpeed: 1.5
+  swapGorillaThrowInterval: 1.6
+  swapGorillaArcHeight: 2
+  healAmount: 15
+  laddersHiddenTime: 1
+  quakeSegmentsToBreak: 4
+  quakeDebrisCount: 6
+  debrisDamage: 10
+  quakeShakeStrength: 0.15
+  strongHitThreshold: 30
+  scorePerDamage: 10
+  scoreMushroom: 50
+  scoreBossKill: 2000
+  scorePerHpOnWin: 20
