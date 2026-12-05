@@ -25,6 +25,7 @@ public class MenuBinder : MonoBehaviour
     [SerializeField] Button nextLevelButton;
     [SerializeField] Button retryButton;
     [SerializeField] Button menuButton;
+    [SerializeField] Button gameOverMenuButton;
 
     void Awake()
     {
@@ -32,6 +33,7 @@ public class MenuBinder : MonoBehaviour
         if (nextLevelButton != null) nextLevelButton.onClick.AddListener(OnNext);
         if (retryButton != null) retryButton.onClick.AddListener(OnRetry);
         if (menuButton != null) menuButton.onClick.AddListener(OnMenu);
+        if (gameOverMenuButton != null) gameOverMenuButton.onClick.AddListener(OnMenu);
     }
 
     void OnEnable() { GameEvents.GameStateChanged += OnState; }
