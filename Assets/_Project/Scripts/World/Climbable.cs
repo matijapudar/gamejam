@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -13,6 +14,8 @@ public class Climbable : MonoBehaviour
     [Tooltip("Koliko trigger viri iznad gornje platforme (u jedinicama).")]
     public float topExtra = 0.3f;
 
+    public static readonly List<Climbable> All = new List<Climbable>();
+
     BoxCollider2D box;
 
     void Awake()
@@ -26,8 +29,16 @@ public class Climbable : MonoBehaviour
     /// <summary>Visina povrsine gornje platforme.</summary>
     public float TopY { get { return box.bounds.max.y - topExtra; } }
 
+    void OnEnable()
+    {
+        if (!All.Contains(this)) All.Add(this);
+    }
+
+    public Bounds ZoneBounds { get { return box.bounds; } }
+
     void OnDisable()
     {
+        All.Remove(this);
         if (PlayerController.Instance != null) PlayerController.Instance.NotifyLadderGone(this);
     }
 

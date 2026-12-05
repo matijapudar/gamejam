@@ -34,7 +34,7 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     int platformLayer = -1;
     Vector2 groundNormal = Vector2.up;
 
-    readonly List<Climbable> laddersInRange = new List<Climbable>();
+    Collider2D bodyCol;
     Climbable ladder;          // merdevine na kojima smo sada (null = ne penjemo se)
 
     bool swapMode;
@@ -164,6 +164,7 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
         rb.gravityScale = 0f;
         rb.SetVel(Vector2.zero);
         rb.position = new Vector2(l.CenterX, rb.position.y);
+        rb.bodyType = RigidbodyType2D.Kinematic;   // na merdevinama nas grane ne mogu zakociti
         SetPlatformCollision(false);
         GameEvents.RaiseClimbStarted();
     }
@@ -172,8 +173,9 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     {
         float input = CanAct ? ClimbInput : 0f;
         rb.gravityScale = 0f;
-        rb.position = new Vector2(ladder.CenterX, rb.position.y);
-        rb.SetVel(new Vector2(0f, input * cfg.climbSpeed));
+        // pomeramo direktno po poziciji (ne preko brzine) da nas grane ne mogu zakociti
+        rb.SetVel(Vector2.zero);
+        rb.position = new Vector2(ladder.CenterX, rb.position.y + input * cfg.climbSpeed * Time.fixedDeltaTime);
 
         if (input > 0f && Feet >= ladder.TopY + 0.05f)
         {
@@ -191,6 +193,7 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     {
         if (ladder == null) return;
         ladder = null;
+        rb.bodyType = RigidbodyType2D.Dynamic;
         rb.gravityScale = baseGravity;
         rb.SetVel(Vector2.zero);
         jumpLock = 0.05f;
@@ -200,18 +203,22 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     /// <summary>Zove Climbable kad merdevine nestanu (efekat Dev B).</summary>
     public void NotifyLadderGone(Climbable l)
     {
-        laddersInRange.Remove(l);
         if (ladder == l) StopClimb();
     }
 
     Climbable NearestLadder()
     {
+        // ne oslanjamo se na trigger dogadjaje (nepouzdani su kad se menja sudaranje sa platformama),
+        // nego svaki put proveravamo da li se igrac preklapa sa zonom merdevina
+        Collider2D col = bodyCol != null ? bodyCol : (bodyCol = GetComponent<Collider2D>());
+        Bounds pb = col.bounds;
         Climbable best = null;
         float bestDx = float.MaxValue;
-        for (int i = laddersInRange.Count - 1; i >= 0; i--)
+        for (int i = 0; i < Climbable.All.Count; i++)
         {
-            Climbable l = laddersInRange[i];
-            if (l == null || !l.isActiveAndEnabled) { laddersInRange.RemoveAt(i); continue; }
+            Climbable l = Climbable.All[i];
+            if (l == null || !l.isActiveAndEnabled) continue;
+            if (!pb.Intersects(l.ZoneBounds)) continue;
             float dx = Mathf.Abs(l.CenterX - transform.position.x);
             if (dx < bestDx) { bestDx = dx; best = l; }
         }
@@ -222,20 +229,9 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     {
         if (platformLayer < 0) return;
         Physics2D.IgnoreLayerCollision(gameObject.layer, platformLayer, !on);
-    }
-
-    void OnTriggerEnter2D(Collider2D other)
-    {
-        Climbable c = other.GetComponent<Climbable>();
-        if (c != null && !laddersInRange.Contains(c)) laddersInRange.Add(c);
-    }
-
-    void OnTriggerExit2D(Collider2D other)
-    {
-        Climbable c = other.GetComponent<Climbable>();
-        if (c == null) return;
-        laddersInRange.Remove(c);
-        if (ladder == c) StopClimb();
+        LayerMask ex = on ? (LayerMask)0 : (LayerMask)(1 << platformLayer);
+        rb.excludeLayers = ex;   // vazi za SVE kolajdere na igracu
+        foreach (Collider2D c in GetComponentsInChildren<Collider2D>()) c.excludeLayers = ex;
     }
 
     // ---------------- API za ostale (ugovor) ----------------
