@@ -7,11 +7,11 @@ using UnityEngine;
 ///  - kamera se trese (quakeShakeStrength, quakeDuration)
 ///  - quakeSegmentsToBreak nasumicnih grana sa canBreak = true kratko zatrepce pa pukne
 ///  - quakeDebrisCount ostataka (Debris) padne odozgo, rasporedjeno kroz trajanje
-///  - na kraju se slomljene grane vrate (Restore)
+///  - slomljene grane OSTAJU slomljene do kraja nivoa (ne vracaju se); vraca se samo grana koja je jos trepcala kad je efekat prekinut
 /// Igrac, burad i pecurke na slomljenoj grani padnu sami (fizika).
 /// Stoji na objektu Effects, pokrece ga EffectManager.
 /// </summary>
-// TODO(dogovor): slomljene grane se vracaju na kraju efekta (8.7)
+// Odluka: slomljena grana nestaje trajno (nova scena / restart je vraca).
 public class Earthquake : MonoBehaviour
 {
     [Tooltip("Prefabi ostataka (vise = raznovrsnije). Prazno = bez ostataka.")]
@@ -63,7 +63,8 @@ public class Earthquake : MonoBehaviour
     public void End()
     {
         StopAllCoroutines();
-        foreach (PlatformSegment s in broken) if (s != null) s.Restore(); // i one koje jos trepcu
+        // grane koje su vec pukle ostaju pukle; samo one koje jos trepcu (efekat prekinut) se vrate
+        foreach (PlatformSegment s in broken) if (s != null && !s.IsBroken) s.Restore();
         broken.Clear();
         if (active && CameraFX.Instance != null) CameraFX.Instance.StopShake();
         active = false;

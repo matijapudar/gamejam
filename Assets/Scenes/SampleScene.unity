@@ -7549,6 +7549,8 @@ MonoBehaviour:
   allowSwap: 1
   allowLadders: 0
   allowQuake: 1
+  allowHeavyFeet: 1
+  allowMonochrome: 1
 --- !u!114 &385275740
 MonoBehaviour:
   m_ObjectHideFlags: 0

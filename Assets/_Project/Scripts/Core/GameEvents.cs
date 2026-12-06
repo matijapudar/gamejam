@@ -3,7 +3,7 @@ using UnityEngine;
 
 // Zajednicki enum-i za ceo tim.
 public enum GameState { Title, Playing, Win, GameOver }
-public enum EffectType { Flip, Swap, Mirror, Ladders, Quake }
+public enum EffectType { Flip, Swap, Mirror, Ladders, Quake, HeavyFeet, Monochrome }
 
 /// <summary>
 /// Centralno mesto za sve dogadjaje u igri (UGOVOR izmedju Dev A i Dev B).
