@@ -207,7 +207,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   breakEffectPrefab: {fileID: 0}
-  slopeMinAngle: 2
+  slopeMinAngle: 0.5
   rollAccel: 18
   stopTime: 0.4
   stuckTime: 1

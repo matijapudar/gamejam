@@ -99,8 +99,8 @@ public class PaymentService : MonoBehaviour
             bool success = ok && r != null && r.ok;
             if (!success)
             {
-                if (r != null && r.needed > 0) GameEvents.RaiseToast("Treba ti " + r.needed + " gemova");
-                else if (!ok) GameEvents.RaiseToast("Nema veze sa serverom");
+                if (r != null && r.needed > 0) GameEvents.RaiseToast("You need " + r.needed + " gems");
+                else if (!ok) GameEvents.RaiseToast("No connection to the server");
             }
             if (callback != null) callback(success);
         }));
@@ -118,7 +118,7 @@ public class PaymentService : MonoBehaviour
             if (!ok || r == null || string.IsNullOrEmpty(r.paymentUrl))
             {
                 PurchaseInProgress = false;
-                string msg = (r != null && !string.IsNullOrEmpty(r.error)) ? r.error : "Kupovina trenutno ne radi";
+                string msg = (r != null && !string.IsNullOrEmpty(r.error)) ? r.error : "Shop is not available right now";
                 GameEvents.RaisePurchaseFailed(msg);
                 GameEvents.RaiseToast(msg);
                 return;
@@ -135,7 +135,7 @@ public class PaymentService : MonoBehaviour
         if (pollRoutine != null) StopCoroutine(pollRoutine);
         pollRoutine = null;
         PurchaseInProgress = false;
-        GameEvents.RaisePurchaseFailed("Kupovina otkazana");
+        GameEvents.RaisePurchaseFailed("Purchase cancelled");
         RefreshWallet();
     }
 
@@ -166,22 +166,22 @@ public class PaymentService : MonoBehaviour
                 pollRoutine = null;
                 if (wallet >= 0) SetGems(wallet);
                 GameEvents.RaisePurchaseCompleted(gems);
-                GameEvents.RaiseToast("+" + gems + " gemova!");
+                GameEvents.RaiseToast("+" + gems + " gems!");
                 yield break;
             }
             if (status == "failed")
             {
                 PurchaseInProgress = false;
                 pollRoutine = null;
-                string msg = string.IsNullOrEmpty(message) ? "Plaćanje nije prošlo" : message;
+                string msg = string.IsNullOrEmpty(message) ? "Payment failed" : message;
                 GameEvents.RaisePurchaseFailed(msg);
-                GameEvents.RaiseToast(msg + " - pokušaj ponovo");
+                GameEvents.RaiseToast(msg + " - try again");
                 yield break;
             }
         }
         PurchaseInProgress = false;
         pollRoutine = null;
-        GameEvents.RaisePurchaseFailed("Isteklo vreme za plaćanje");
+        GameEvents.RaisePurchaseFailed("Payment timed out");
         RefreshWallet();
     }
 

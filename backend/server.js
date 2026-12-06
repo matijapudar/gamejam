@@ -37,9 +37,9 @@ const RESPAWN_COST = Number(process.env.RESPAWN_COST || 100);
 
 // Paketi gemova. Cene i kolicine odredjuje SAMO server - klijent salje samo packId.
 const PACKS = {
-  small:  { id: 'small',  name: 'Saka gemova',   gems: 100,  amount: '199.00' },
-  medium: { id: 'medium', name: 'Kesa gemova',   gems: 300,  amount: '499.00' },
-  large:  { id: 'large',  name: 'Sanduk gemova', gems: 1000, amount: '1499.00' },
+  small:  { id: 'small',  name: 'Handful of gems',   gems: 100,  amount: '199.00' },
+  medium: { id: 'medium', name: 'Bag of gems',   gems: 300,  amount: '499.00' },
+  large:  { id: 'large',  name: 'Chest of gems', gems: 1000, amount: '1499.00' },
 };
 
 // ---------------- mala baza u JSON fajlu (dovoljno za hakaton) ----------------
@@ -126,7 +126,7 @@ app.get('/api/shop', (req, res) => {
 });
 
 app.get('/api/players/:id', (req, res) => {
-  if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'los playerId' });
+  if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'bad playerId' });
   const p = player(req.params.id);
   res.json({ playerId: req.params.id, gems: p.gems, hasSavedCard: !!p.cardToken });
 });
@@ -134,11 +134,11 @@ app.get('/api/players/:id', (req, res) => {
 // Trosenje gemova. Cenu zna server, klijent salje samo razlog i requestId (za ponovljen zahtev).
 app.post('/api/players/:id/spend', (req, res) => {
   const id = req.params.id;
-  if (!ID_RE.test(id)) return res.status(400).json({ error: 'los playerId' });
+  if (!ID_RE.test(id)) return res.status(400).json({ error: 'bad playerId' });
   const reason = String((req.body && req.body.reason) || '');
   const requestId = String((req.body && req.body.requestId) || '');
   const cost = reason === 'respawn' ? RESPAWN_COST : null;
-  if (cost === null) return res.status(400).json({ error: 'nepoznat razlog' });
+  if (cost === null) return res.status(400).json({ error: 'unknown reason' });
 
   const p = player(id);
   p.spends = p.spends || [];
@@ -155,11 +155,11 @@ app.post('/api/players/:id/spend', (req, res) => {
 // Nova porudzbina -> SESSIONTOKEN -> link ka Payten strani za placanje
 app.post('/api/orders', async (req, res) => {
   const { playerId, packId, saveCard } = req.body || {};
-  if (!ID_RE.test(String(playerId || ''))) return res.status(400).json({ error: 'los playerId' });
+  if (!ID_RE.test(String(playerId || ''))) return res.status(400).json({ error: 'bad playerId' });
   const pack = PACKS[packId];
-  if (!pack) return res.status(400).json({ error: 'nepoznat paket' });
+  if (!pack) return res.status(400).json({ error: 'unknown pack' });
   if (!MOCK && (!MERCHANT || !MERCHANTUSER || !MERCHANTPASSWORD)) {
-    return res.status(500).json({ error: 'backend nema MSU kredencijale (.env)' });
+    return res.status(500).json({ error: 'backend has no MSU credentials (.env)' });
   }
 
   // Nova porudzbina = novi MERCHANTPAYMENTID (sa prefiksom tima)
@@ -181,7 +181,7 @@ app.post('/api/orders', async (req, res) => {
     const r = await msu(params);
     if (r.responseCode !== '00' || !r.sessionToken) {
       log('SESSIONTOKEN odbijen:', r.responseCode, r.responseMsg, r.errorCode, r.errorMsg);
-      return res.status(502).json({ error: r.errorMsg || r.responseMsg || 'MSU je odbio zahtev', code: r.errorCode || r.responseCode });
+      return res.status(502).json({ error: r.errorMsg || r.responseMsg || 'MSU rejected the request', code: r.errorCode || r.responseCode });
     }
     db.orders[orderId] = {
       id: orderId, playerId, packId: pack.id, gems: pack.gems, amount: pack.amount, currency: CURRENCY,
@@ -193,7 +193,7 @@ app.post('/api/orders', async (req, res) => {
     res.json({ orderId, paymentUrl: MSU_PAY_URL + r.sessionToken });
   } catch (e) {
     log('SESSIONTOKEN greska:', e.message);
-    res.status(502).json({ error: 'ne mogu da dobijem session token', detail: e.message });
+    res.status(502).json({ error: 'could not get a session token', detail: e.message });
   }
 });
 
@@ -201,7 +201,7 @@ app.post('/api/orders', async (req, res) => {
 // (dupla provera - redirect browsera moze da pukne ako igrac zatvori tab).
 app.get('/api/orders/:id', async (req, res) => {
   const order = db.orders[req.params.id];
-  if (!order) return res.status(404).json({ error: 'nema porudzbine' });
+  if (!order) return res.status(404).json({ error: 'no such order' });
   // i "failed" proveravamo jos 15 min (igrac moze da pokusa drugu karticu na istoj strani)
   const recent = Date.now() - Date.parse(order.createdAt) < 15 * 60 * 1000;
   if ((order.status === 'pending' || (order.status === 'failed' && recent)) && Date.now() - order.lastQuery > 5000) {
@@ -219,7 +219,7 @@ async function handleReturn(req, res) {
   const order = db.orders[p.merchantPaymentId];
   if (!order) {
     log('RETURNURL za nepoznatu porudzbinu:', p.merchantPaymentId);
-    return res.status(404).send(page(false, 'Nepoznata porudžbina.'));
+    return res.status(404).send(page(false, 'Unknown order.'));
   }
 
   const hashOk = SECRET_KEY ? safeEqualHex(expectedHash(p), p.sdSha512) : false;
@@ -232,10 +232,10 @@ async function handleReturn(req, res) {
 
   if (q.approved || approvedByReturn) {
     credit(order, { pgTranId: p.pgTranId || (q.tran && q.tran.pgTranId), cardToken: hashOk ? p.cardToken : null });
-    return res.send(page(true, `+${order.gems} gemova je u tvom novčaniku.`));
+    return res.send(page(true, `+${order.gems} gems are in your wallet.`));
   }
 
-  const msg = p.errorMsg || p.pgTranErrorText || p.responseMsg || 'Plaćanje nije prošlo';
+  const msg = p.errorMsg || p.pgTranErrorText || p.responseMsg || 'Payment failed';
   // Status menjamo samo za autentican (potpisan) rezultat - lazan zahtev ne sme da "obori" pravu porudzbinu.
   if (!order.credited && (hashOk || !SECRET_KEY) && sameSession) {
     order.status = 'failed';
@@ -250,12 +250,12 @@ app.get('/pay/return', handleReturn);
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function page(ok, msg) {
-  return `<!DOCTYPE html><html lang="sr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${ok ? 'Plaćeno' : 'Nije plaćeno'}</title>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${ok ? 'Paid' : 'Not paid'}</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1d2e;color:#f1f5e6;font:18px/1.5 system-ui,sans-serif;text-align:center}
 .c{padding:32px;max-width:420px}h1{font-size:40px;margin:0 0 8px;color:${ok ? '#ffd34d' : '#ff6b6b'}}p{margin:6px 0}small{color:#a9c0a8}</style></head>
-<body><div class="c"><h1>${ok ? 'PLAĆENO!' : 'NIJE PROŠLO'}</h1><p>${esc(msg)}</p>
-<p><small>${ok ? 'Vrati se u igru, gemovi će se pojaviti za par sekundi.' : 'Vrati se u igru i pokušaj ponovo.'}</small></p></div></body></html>`;
+<body><div class="c"><h1>${ok ? 'PAID!' : 'PAYMENT FAILED'}</h1><p>${esc(msg)}</p>
+<p><small>${ok ? 'Go back to the game, your gems will arrive in a few seconds.' : 'Go back to the game and try again.'}</small></p></div></body></html>`;
 }
 
 // ---------------- MOCK MSU (samo za test bez kredencijala) ----------------
@@ -286,12 +286,12 @@ if (MOCK) {
 <style>body{font:16px system-ui;background:#f4f4f4;display:grid;place-items:center;min-height:100vh;margin:0}
 .c{background:#fff;padding:28px;border-radius:12px;box-shadow:0 4px 20px #0002;width:320px}button{width:100%;padding:12px;margin-top:10px;font-size:16px;border:0;border-radius:8px;cursor:pointer}
 .ok{background:#1d9e75;color:#fff}.no{background:#e24b4a;color:#fff}small{color:#777}</style></head><body><div class="c">
-<h2>MOCK Payten strana</h2><p>Porudžbina <b>${esc(s.id)}</b><br>Iznos: <b>${esc(s.amount)} ${esc(s.currency)}</b></p>
+<h2>MOCK Payten page</h2><p>Order <b>${esc(s.id)}</b><br>Amount: <b>${esc(s.amount)} ${esc(s.currency)}</b></p>
 <form method="post" action="/mock/merchant/payment/${req.params.token}/complete">
-${s.saveCard ? '<label><input type="checkbox" name="save" value="1" checked> Sačuvaj karticu</label>' : ''}
-<button class="ok" name="outcome" value="ok">Plati (test kartica)</button>
-<button class="no" name="outcome" value="fail">Odbij karticu</button></form>
-<p><small>Ovo je lažna strana za test. Prava je na test.merchantsafeunipay.com.</small></p></div></body></html>`);
+${s.saveCard ? '<label><input type="checkbox" name="save" value="1" checked> Save card</label>' : ''}
+<button class="ok" name="outcome" value="ok">Pay (test card)</button>
+<button class="no" name="outcome" value="fail">Decline card</button></form>
+<p><small>This is a fake test page. The real one is at test.merchantsafeunipay.com.</small></p></div></body></html>`);
   });
 
   app.post('/mock/merchant/payment/:token/complete', (req, res) => {
@@ -307,7 +307,7 @@ ${s.saveCard ? '<label><input type="checkbox" name="save" value="1" checked> Sa�
       pgTranId, random: crypto.randomBytes(8).toString('hex'),
     };
     if (ok && req.body.save === '1') f.cardToken = crypto.randomBytes(8).toString('hex');
-    if (!ok) f.errorMsg = 'Kartica je odbijena (test)';
+    if (!ok) f.errorMsg = 'Card declined (test)';
     f.sdSha512 = sha512Hex([f.merchantPaymentId, f.customerId, f.sessionToken, f.responseCode, f.random, SECRET_KEY].join('|'));
     const inputs = Object.entries(f).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('');
     res.send(`<!DOCTYPE html><html><body onload="document.forms[0].submit()"><form method="post" action="${esc(s.returnUrl)}">${inputs}<noscript><button>Nastavi</button></noscript></form></body></html>`);

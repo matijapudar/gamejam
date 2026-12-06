@@ -139,6 +139,6 @@ public class PlayerStats : MonoBehaviour, IDamageable
         float old = Hunger;
         Hunger = Mathf.Clamp(value, 0f, c.maxHunger);
         GameEvents.RaiseHungerChanged(Hunger, c.maxHunger);
-        if (old > c.hungryWarning && Hunger <= c.hungryWarning) GameEvents.RaiseToast("Gladan si! Pojedi pečurku");
+        if (old > c.hungryWarning && Hunger <= c.hungryWarning) GameEvents.RaiseToast("You are hungry! Eat a mushroom");
     }
 }

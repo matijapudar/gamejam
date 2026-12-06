@@ -127,7 +127,7 @@ public class PlayerCarry : MonoBehaviour
     void UpdateArrow()
     {
         if (arrowPivot != null) arrowPivot.rotation = Quaternion.Euler(0f, 0f, AimAngle - 90f);
-        if (damagePreview != null) damagePreview.text = "ŠTETA " + ComputeDamage(ThrowOrigin);
+        if (damagePreview != null) damagePreview.text = "DAMAGE " + ComputeDamage(ThrowOrigin);
     }
 
     void TryPickup()

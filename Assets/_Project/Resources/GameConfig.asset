@@ -42,11 +42,11 @@ MonoBehaviour:
   gorillaThrowDamage: 15
   bossMaxHealth: 150
   bossHealthPerLevel: 50
-  flipDuration: 8
-  swapDuration: 9
-  mirrorDuration: 8
-  laddersDuration: 3.3
-  quakeDuration: 18
+  flipDuration: 10.4
+  swapDuration: 11.7
+  mirrorDuration: 10.4
+  laddersDuration: 4.3
+  quakeDuration: 23.4
   barrelSpeedMin: 2
   barrelSpeedMax: 4
   barrelMinRollTime: 1.5

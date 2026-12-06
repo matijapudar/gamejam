@@ -176,7 +176,7 @@ public class GameManager : MonoBehaviour
         ending = false;
         SetState(GameState.Playing);
         if (pc != null) GameEvents.RaisePlayerRespawned(pc.transform.position);
-        GameEvents.RaiseToast("Nastavljaš!");
+        GameEvents.RaiseToast("Back in the game!");
     }
 
     // ---- dugmici / Enter ----

@@ -32,7 +32,7 @@ public class Barrel : MonoBehaviour, IPickupBarrel
 
     [Header("Kotrljanje")]
     [Tooltip("Ispod ovog nagiba (stepeni) bure zadrzava smer, iznad ide nizbrdo.")]
-    [SerializeField] float slopeMinAngle = 2f;
+    [SerializeField] float slopeMinAngle = 0.5f;
     [Tooltip("Koliko brzo bure dostigne svoju brzinu i okrene se kad padne na granu.")]
     [SerializeField] float rollAccel = 18f;
     [Tooltip("Koliko sekundi traje usporavanje pre nego sto stane.")]

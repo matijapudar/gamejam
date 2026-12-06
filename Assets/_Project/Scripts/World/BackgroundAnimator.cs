@@ -14,6 +14,7 @@ using UnityEngine.SceneManagement;
 public class BackgroundAnimator : MonoBehaviour
 {
     const string ImagePath = "Background/pozadina_vodopad";
+    const string TealPath = "Background/pozadina_vodopad_teal";   // ista slika u bojama efekta Monohromija
     const int FrameWidth = 320;
     const int FrameHeight = 180;
 
@@ -25,6 +26,8 @@ public class BackgroundAnimator : MonoBehaviour
 
     SpriteRenderer sr;
     Sprite[] frames;
+    Sprite[] tealFrames;          // koriste se dok traje Monohromija (naopacke)
+    bool wasTeal;
     float timer;
     int frame;
 
@@ -51,21 +54,14 @@ public class BackgroundAnimator : MonoBehaviour
 
     void Awake()
     {
-        Texture2D tex = Resources.Load<Texture2D>(ImagePath);
-        if (tex == null)
+        frames = Slice(ImagePath);
+        if (frames == null)
         {
             Debug.LogWarning("BackgroundAnimator: nema slike Resources/" + ImagePath);
             enabled = false;
             return;
         }
-        tex.filterMode = FilterMode.Point;
-        tex.wrapMode = TextureWrapMode.Clamp;
-
-        int count = Mathf.Max(1, tex.width / FrameWidth);
-        frames = new Sprite[count];
-        for (int i = 0; i < count; i++)
-            frames[i] = Sprite.Create(tex, new Rect(i * FrameWidth, 0, FrameWidth, Mathf.Min(FrameHeight, tex.height)),
-                                      new Vector2(0.5f, 0.5f), 1f, 0, SpriteMeshType.FullRect);
+        tealFrames = Slice(TealPath);   // moze da fali: onda pozadina ostaje u bojama
 
         sr = gameObject.AddComponent<SpriteRenderer>();
         sr.sprite = frames[0];
@@ -73,9 +69,30 @@ public class BackgroundAnimator : MonoBehaviour
         sr.color = new Color(brightness, brightness, brightness, 1f);
     }
 
+    static Sprite[] Slice(string path)
+    {
+        Texture2D tex = Resources.Load<Texture2D>(path);
+        if (tex == null) return null;
+        tex.filterMode = FilterMode.Point;
+        tex.wrapMode = TextureWrapMode.Clamp;
+        int count = Mathf.Max(1, tex.width / FrameWidth);
+        Sprite[] s = new Sprite[count];
+        for (int i = 0; i < count; i++)
+            s[i] = Sprite.Create(tex, new Rect(i * FrameWidth, 0, FrameWidth, Mathf.Min(FrameHeight, tex.height)),
+                                 new Vector2(0.5f, 0.5f), 1f, 0, SpriteMeshType.FullRect);
+        return s;
+    }
+
     void Update()
     {
-        if (frames == null || frames.Length < 2) return;
+        if (frames == null) return;
+        bool teal = MonochromeEffect.AnyActive && tealFrames != null && tealFrames.Length > 0;
+        if (MonochromeEffect.AnyActive != wasTeal)
+        {
+            wasTeal = MonochromeEffect.AnyActive;
+            if (wasTeal) Debug.Log("Pozadina: Monohromija " + (teal ? "- plava pozadina (" + tealFrames.Length + " slicica)" : "- NEMA plave slike " + TealPath));
+        }
+        if (frames.Length < 2) { sr.sprite = teal ? tealFrames[0] : frames[0]; return; }
         timer += Time.deltaTime;
         float step = 1f / Mathf.Max(0.1f, framesPerSecond);
         while (timer >= step)
@@ -83,7 +100,7 @@ public class BackgroundAnimator : MonoBehaviour
             timer -= step;
             frame = (frame + 1) % frames.Length;
         }
-        sr.sprite = frames[frame];
+        sr.sprite = teal ? tealFrames[frame % tealFrames.Length] : frames[frame];
     }
 
     void LateUpdate()

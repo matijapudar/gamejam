@@ -58,7 +58,7 @@ public class ShopBinder : MonoBehaviour
         PaymentService.I.RefreshShop();
         PaymentService.I.RefreshWallet();
         SetVisible(true);
-        SetStatus(PaymentService.I.PurchaseInProgress ? "Cekam placanje u browseru..." : "Izaberi paket");
+        SetStatus(PaymentService.I.PurchaseInProgress ? "Waiting for payment in the browser..." : "Choose a pack");
         Refresh();
     }
 
@@ -78,7 +78,7 @@ public class ShopBinder : MonoBehaviour
         var packs = PaymentService.I.Packs;
         if (packs == null || index >= packs.Length) return;
         bool save = saveCardToggle != null && saveCardToggle.isOn;
-        SetStatus("Otvaram Payten stranu...");
+        SetStatus("Opening the Payten page...");
         PaymentService.I.BuyPack(packs[index].id, save);
         Refresh();
     }
@@ -86,7 +86,7 @@ public class ShopBinder : MonoBehaviour
     void Refresh()
     {
         var ps = PaymentService.I;
-        gemsText.text = "Imas: " + ps.Gems + " gemova";
+        gemsText.text = "You have: " + ps.Gems + " gems";
         var packs = ps.Packs;
         bool any = packs != null && packs.Length > 0;
         for (int i = 0; i < PackSlots; i++)
@@ -94,10 +94,10 @@ public class ShopBinder : MonoBehaviour
             bool has = packs != null && i < packs.Length;
             packButtons[i].gameObject.SetActive(has);
             packButtons[i].interactable = has && !ps.PurchaseInProgress;
-            if (has) packLabels[i].text = packs[i].gems + " gemova  -  " + packs[i].amount + " " + ps.Currency;
+            if (has) packLabels[i].text = packs[i].gems + " gems  -  " + packs[i].amount + " " + ps.Currency;
         }
         cancelWaitButton.gameObject.SetActive(ps.PurchaseInProgress);
-        if (!any && !ps.PurchaseInProgress) SetStatus(ps.Online ? "Ucitavam pakete..." : "Nema veze sa serverom (pokreni backend)");
+        if (!any && !ps.PurchaseInProgress) SetStatus(ps.Online ? "Loading packs..." : "No server connection (start the backend)");
     }
 
     void SetStatus(string s) { if (statusText != null) statusText.text = s; }
@@ -109,8 +109,8 @@ public class ShopBinder : MonoBehaviour
     }
 
     void OnGems(int g) { if (IsOpen) Refresh(); }
-    void OnStarted() { SetStatus("Plati u browseru, pa se vrati u igru..."); Refresh(); }
-    void OnCompleted(int gems) { SetStatus("Stiglo je " + gems + " gemova!"); Refresh(); }
+    void OnStarted() { SetStatus("Pay in the browser, then come back..."); Refresh(); }
+    void OnCompleted(int gems) { SetStatus("You got " + gems + " gems!"); Refresh(); }
     void OnFailed(string msg) { SetStatus(Ascii(msg)); Refresh(); }
 
     // poruke sa servera mogu imati kvacice, a podrazumevani TMP font ih nema
@@ -130,22 +130,22 @@ public class ShopBinder : MonoBehaviour
 
         Image box = UiKit.Panel("Panel", panel.transform, 230f, 210f, Vector2.zero);
 
-        TMP_Text title = UiKit.Text("Title", box.transform, "PRODAVNICA", 18f, UiKit.Gold);
+        TMP_Text title = UiKit.Text("Title", box.transform, "GEM SHOP", 18f, UiKit.Gold);
         UiKit.Size(title.rectTransform, 220f, 24f, new Vector2(0f, 80f));
 
-        gemsText = UiKit.Text("Gems", box.transform, "Imas: 0 gemova", 9f, UiKit.Light);
+        gemsText = UiKit.Text("Gems", box.transform, "You have: 0 gems", 9f, UiKit.Light);
         UiKit.Size(gemsText.rectTransform, 220f, 12f, new Vector2(0f, 60f));
 
         for (int i = 0; i < PackSlots; i++)
             packButtons[i] = UiKit.Button("Paket" + (i + 1), box.transform, 190f, 24f, new Vector2(0f, 34f - i * 28f), "...", out packLabels[i]);
 
-        saveCardToggle = MakeToggle(box.transform, new Vector2(0f, -54f), "Sacuvaj karticu za sledeci put");
+        saveCardToggle = MakeToggle(box.transform, new Vector2(0f, -54f), "Save card for next time");
 
         statusText = UiKit.Text("Status", box.transform, "", 8f, UiKit.Gold);
         UiKit.Size(statusText.rectTransform, 220f, 12f, new Vector2(0f, -70f));
 
-        closeButton = UiKit.Button("BtnZatvori", box.transform, 90f, 20f, new Vector2(-50f, -88f), "ZATVORI", out _);
-        cancelWaitButton = UiKit.Button("BtnOdustani", box.transform, 90f, 20f, new Vector2(50f, -88f), "ODUSTANI", out _);
+        closeButton = UiKit.Button("BtnZatvori", box.transform, 90f, 20f, new Vector2(-50f, -88f), "CLOSE", out _);
+        cancelWaitButton = UiKit.Button("BtnOdustani", box.transform, 90f, 20f, new Vector2(50f, -88f), "CANCEL", out _);
     }
 
     Toggle MakeToggle(Transform parent, Vector2 pos, string text)

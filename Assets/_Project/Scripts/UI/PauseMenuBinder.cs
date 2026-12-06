@@ -193,7 +193,7 @@ public class PauseMenuBinder : MonoBehaviour
     {
         if (infoText == null) return;
         int score = GameManager.Instance != null ? GameManager.Instance.Score : 0;
-        infoText.text = "NIVO " + GameManager.Level + "   SKOR " + score;
+        infoText.text = "LEVEL " + GameManager.Level + "   SCORE " + score;
     }
 
     void Select(Button b)
@@ -260,7 +260,11 @@ public class PauseMenuBinder : MonoBehaviour
         infoText = new GameObject("Info", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
         infoText.transform.SetParent(panel.transform, false);
         Size(infoText.rectTransform, 160f, 14f, new Vector2(0f, 67f));
-        infoText.fontSize = 9f;
+        if (PixelFont.Asset != null) infoText.font = PixelFont.Asset;
+        infoText.fontSize = 8f;
+        infoText.enableAutoSizing = true;
+        infoText.fontSizeMax = 8f;
+        infoText.fontSizeMin = 4f;
         infoText.alignment = TextAlignmentOptions.Center;
         infoText.color = new Color32(0xF2, 0xE6, 0xC8, 255);
         infoText.raycastTarget = false;
@@ -284,7 +288,7 @@ public class PauseMenuBinder : MonoBehaviour
         Size(cp.rectTransform, 176f, 150f, new Vector2(0f, 5f));
         controlsPanel = cp.gameObject;
         Image csign = Img("Sign", cp.transform, btnNormal, Image.Type.Sliced);
-        Size(csign.rectTransform, 120f, 26f, new Vector2(0f, 78f));
+        Size(csign.rectTransform, 140f, 26f, new Vector2(0f, 78f));   // sire, za "CONTROLS"
         Label("Title", csign.transform, S("kontrole_naslov"), Vector2.zero);
         Label("List", cp.transform, S("kontrole_spisak"), new Vector2(0f, 8f));
         controlsBackButton = MakeButton("BtnNazad", cp.transform, -52f, "natpis_nazad", out _);

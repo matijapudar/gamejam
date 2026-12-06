@@ -7,7 +7,7 @@ using UnityEngine;
 /// </summary>
 public class HeavyFeetEffect : MonoBehaviour
 {
-    [SerializeField] float duration = 8f;
+    [SerializeField] float duration = 10.4f;
     [Tooltip("Mnozilac brzine hodanja (1 = normalno).")]
     [SerializeField] float speedMultiplier = 0.6f;
     [Tooltip("Mnozilac brzine odskoka pri skoku (1 = normalno). Visina skoka je otprilike kvadrat ovoga.")]

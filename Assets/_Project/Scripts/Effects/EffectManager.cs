@@ -166,6 +166,8 @@ public class EffectManager : MonoBehaviour
                 break;
             case EffectType.Mirror:
                 InputReader.InvertX = true;
+                CameraFX mfx = CameraFX.Get();
+                if (mfx != null) mfx.SetWobble(true);   // halucinacija: ekran se ljulja i drhti
                 break;
             case EffectType.Swap:
                 swap.Begin();
@@ -195,6 +197,7 @@ public class EffectManager : MonoBehaviour
                 break;
             case EffectType.Mirror:
                 InputReader.InvertX = false;
+                if (CameraFX.Instance != null) CameraFX.Instance.SetWobble(false);
                 break;
             case EffectType.Swap:
                 if (swap != null) swap.End();
@@ -243,8 +246,8 @@ public class EffectManager : MonoBehaviour
         var c = GameConfig.I;
         switch (t)
         {
-            case EffectType.HeavyFeet: return heavyFeet != null ? heavyFeet.Duration : 8f;
-            case EffectType.Monochrome: return monochrome != null ? monochrome.Duration : 8f;
+            case EffectType.HeavyFeet: return heavyFeet != null ? heavyFeet.Duration : 10.4f;
+            case EffectType.Monochrome: return monochrome != null ? monochrome.Duration : 10.4f;
             case EffectType.Flip: return c.flipDuration;
             case EffectType.Mirror: return c.mirrorDuration;
             case EffectType.Swap: return c.swapDuration;

@@ -18,6 +18,7 @@ public class ContinueBinder : MonoBehaviour
 {
     GameObject panel;
     TMP_Text countdownText, costText, gemsText, continueLabel, hudGemsText;
+    Image hudGemIcon;
     Button continueButton, shopButton, giveUpButton;
     ShopBinder shop;
 
@@ -58,7 +59,7 @@ public class ContinueBinder : MonoBehaviour
     {
         PaymentService.I.RefreshWallet();   // da broj gemova u HUD-u bude tacan od pocetka
         GameState s = GameManager.Instance != null ? GameManager.Instance.State : GameState.Title;
-        hudGemsText.gameObject.SetActive(s != GameState.Title);
+        ShowHudGems(s != GameState.Title);
         OnGems(PaymentService.I.Gems);
     }
 
@@ -77,13 +78,24 @@ public class ContinueBinder : MonoBehaviour
     void OnState(GameState s)
     {
         panel.SetActive(s == GameState.Continue);
-        hudGemsText.gameObject.SetActive(s != GameState.Title);
+        ShowHudGems(s != GameState.Title);
         if (s != GameState.Continue && shop != null) shop.Close();
     }
 
     void OnGems(int gems)
     {
-        if (hudGemsText != null) hudGemsText.text = "GEMOVI " + gems;
+        if (hudGemsText == null) return;
+        hudGemsText.text = gems.ToString();
+        // ikonica gema stoji odmah levo od broja
+        float w = hudGemsText.GetPreferredValues(hudGemsText.text).x;
+        hudGemIcon.rectTransform.anchoredPosition = new Vector2(-26f - w - 3f, -14f);
+    }
+
+    void ShowHudGems(bool on)
+    {
+        on = false;   // gemovi su sada u HUD-u, poravnati sa zdravljem i gladi (HudSkin)
+        hudGemsText.gameObject.SetActive(on);
+        hudGemIcon.gameObject.SetActive(on);
     }
 
     void Update()
@@ -96,24 +108,34 @@ public class ContinueBinder : MonoBehaviour
         bool enough = ps.Gems >= cost;
 
         countdownText.text = Mathf.CeilToInt(gm.ContinueTimeLeft).ToString();
-        costText.text = "Cena: " + cost + " gemova";
-        gemsText.text = "Imas: " + ps.Gems + (ps.Online ? "" : "   (nema servera)");
+        costText.text = "Cost: " + cost + " gems";
+        gemsText.text = "You have: " + ps.Gems + (ps.Online ? "" : "  (no server)");
         continueButton.interactable = enough && !gm.ContinueBusy;
-        continueLabel.text = gm.ContinueBusy ? "..." : (enough ? "NASTAVI" : "NEMAS DOVOLJNO");
+        continueLabel.text = gm.ContinueBusy ? "..." : (enough ? "CONTINUE" : "NOT ENOUGH GEMS");
     }
 
     // ---------------- UI ----------------
 
     void BuildContinue()
     {
-        // broj gemova gore desno, levo od ikonice pauze
-        hudGemsText = UiKit.Text("HudGems", transform, "GEMOVI 0", 8f, UiKit.Gold);
+        // gore desno, levo od ikonice pauze: [ikonica gema] [broj]
+        hudGemsText = UiKit.Text("HudGems", transform, "0", 8f, UiKit.Light);
+        hudGemsText.enableAutoSizing = false;
+        hudGemsText.fontSize = 8f;
         RectTransform hr = hudGemsText.rectTransform;
         hr.anchorMin = hr.anchorMax = new Vector2(1f, 1f);
-        hr.pivot = new Vector2(1f, 1f);
-        hr.sizeDelta = new Vector2(100f, 16f);
-        hr.anchoredPosition = new Vector2(-26f, -6f);   // levo od ikonice pauze
+        hr.pivot = new Vector2(1f, 0.5f);
+        hr.sizeDelta = new Vector2(60f, 16f);
+        hr.anchoredPosition = new Vector2(-26f, -14f);  // u visini sredine ikonice pauze
         hudGemsText.alignment = TextAlignmentOptions.Right;
+
+        hudGemIcon = UiKit.Img("HudGemIcon", transform, Resources.Load<Sprite>("UI/HUD/hud_gem"), Image.Type.Simple);
+        hudGemIcon.SetNativeSize();                     // 13 x 11 piksela
+        hudGemIcon.raycastTarget = false;
+        RectTransform ir = hudGemIcon.rectTransform;
+        ir.anchorMin = ir.anchorMax = new Vector2(1f, 1f);
+        ir.pivot = new Vector2(1f, 0.5f);
+        ir.anchoredPosition = new Vector2(-40f, -14f);
 
         panel = UiKit.Root("ContinueRoot", transform);
         UiKit.Overlay(panel.transform);
@@ -126,15 +148,15 @@ public class ContinueBinder : MonoBehaviour
         countdownText = UiKit.Text("Countdown", box.transform, "10", 36f, UiKit.Light);
         UiKit.Size(countdownText.rectTransform, 120f, 40f, new Vector2(0f, 40f));
 
-        costText = UiKit.Text("Cost", box.transform, "Cena: 100 gemova", 9f, UiKit.Light);
+        costText = UiKit.Text("Cost", box.transform, "Cost: 100 gems", 9f, UiKit.Light);
         UiKit.Size(costText.rectTransform, 190f, 12f, new Vector2(0f, 14f));
 
-        gemsText = UiKit.Text("Gems", box.transform, "Imas: 0", 9f, UiKit.Light);
+        gemsText = UiKit.Text("Gems", box.transform, "You have: 0", 9f, UiKit.Light);
         UiKit.Size(gemsText.rectTransform, 190f, 12f, new Vector2(0f, 2f));
 
-        continueButton = UiKit.Button("BtnNastavi", box.transform, 150f, 22f, new Vector2(0f, -24f), "NASTAVI", out continueLabel);
-        shopButton = UiKit.Button("BtnKupi", box.transform, 150f, 22f, new Vector2(0f, -50f), "KUPI GEMOVE", out _);
-        giveUpButton = UiKit.Button("BtnOdustani", box.transform, 150f, 22f, new Vector2(0f, -76f), "ODUSTANI", out _);
+        continueButton = UiKit.Button("BtnNastavi", box.transform, 150f, 22f, new Vector2(0f, -24f), "CONTINUE", out continueLabel);
+        shopButton = UiKit.Button("BtnKupi", box.transform, 150f, 22f, new Vector2(0f, -50f), "BUY GEMS", out _);
+        giveUpButton = UiKit.Button("BtnOdustani", box.transform, 150f, 22f, new Vector2(0f, -76f), "GIVE UP", out _);
     }
 }
 
@@ -207,7 +229,7 @@ public static class UiKit
             disabledSprite = S("pauza_dugme_disabled"),
         };
         b.navigation = new Navigation { mode = Navigation.Mode.Vertical };
-        bg.gameObject.AddComponent<SelectOnHover>();
+        // bez SelectOnHover: Enter na CONTINUE?/kraju igre radi GameManager, pa izabrano dugme ne sme da okine i ono
 
         label = Text("Label", bg.transform, text, 9f, Light);
         Stretch(label.rectTransform);
@@ -219,8 +241,12 @@ public static class UiKit
         GameObject go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(parent, false);
         TextMeshProUGUI t = go.AddComponent<TextMeshProUGUI>();
+        if (PixelFont.Asset != null) t.font = PixelFont.Asset;   // pixel font (pre ivice, jer ivica pravi kopiju materijala)
         t.text = text;
         t.fontSize = size;
+        t.enableAutoSizing = true;                    // pixel font je sirok: smanji se ako ne staje
+        t.fontSizeMax = size;
+        t.fontSizeMin = Mathf.Max(3f, size * 0.5f);
         t.color = color;
         t.alignment = TextAlignmentOptions.Center;
         t.textWrappingMode = TextWrappingModes.NoWrap;

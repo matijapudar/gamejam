@@ -14,7 +14,7 @@ using UnityEngine;
 /// </summary>
 public class MonochromeEffect : MonoBehaviour
 {
-    [SerializeField] float duration = 8f;
+    [SerializeField] float duration = 10.4f;
     [Tooltip("Boja pozadine kamere dok efekat traje.")]
     [SerializeField] Color backgroundColor = new Color32(14, 34, 38, 255);
     [Tooltip("Na koliko sekundi se traze novi sprite-ovi (bureta, pecurke).")]
@@ -34,6 +34,8 @@ public class MonochromeEffect : MonoBehaviour
 
     public float Duration { get { return duration; } }
     public bool IsActive { get { return active; } }
+    /// <summary>Da li Monohromija trenutno traje (za pozadinu i sl. sto nema Teal sprite po imenu).</summary>
+    public static bool AnyActive { get; private set; }
 
     public void Begin()
     {
@@ -51,6 +53,7 @@ public class MonochromeEffect : MonoBehaviour
             Debug.LogWarning("MonochromeEffect: nema plavih sprite-ova u Assets/_Project/Resources/" + resourcesFolder + "/");
 
         active = true;
+        AnyActive = true;
         Scan();
 
         cam = Camera.main;
@@ -80,6 +83,7 @@ public class MonochromeEffect : MonoBehaviour
         if (camChanged && cam != null) cam.backgroundColor = camColor;
         camChanged = false;
         active = false;
+        AnyActive = false;
     }
 
     IEnumerator Rescan()

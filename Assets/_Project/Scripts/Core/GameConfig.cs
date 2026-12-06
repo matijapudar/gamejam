@@ -71,11 +71,11 @@ public class GameConfig : ScriptableObject
     public int gorillaThrowDamage = 15;
     public int bossMaxHealth = 150;
     public int bossHealthPerLevel = 50;
-    public float flipDuration = 8f;
-    public float swapDuration = 9f;
-    public float mirrorDuration = 8f;
-    public float laddersDuration = 3.3f;
-    public float quakeDuration = 18f;          // koliko dugo grane ostaju slomljene (ceo efekat)
+    public float flipDuration = 10.4f;
+    public float swapDuration = 11.7f;
+    public float mirrorDuration = 10.4f;
+    public float laddersDuration = 4.3f;
+    public float quakeDuration = 23.4f;          // koliko dugo grane ostaju slomljene (ceo efekat)
     public float quakeShakeDuration = 2.8f;    // koliko se trese, pucaju grane i padaju ostaci (pocetak efekta)
 
     [Header("Dev B - bure")]

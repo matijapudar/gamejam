@@ -139,7 +139,7 @@ public class HUDBinder : MonoBehaviour
 
     void OnLevel(int level)
     {
-        if (levelText != null) levelText.text = "NIVO " + level;
+        if (levelText != null) levelText.text = "LEVEL " + level;
     }
 
     void OnEffectStarted(EffectType type, float duration)
@@ -187,13 +187,13 @@ public class HUDBinder : MonoBehaviour
     {
         switch (t)
         {
-            case EffectType.Flip: return "SVET NAOPAČKE!";
-            case EffectType.Swap: return "ZAMENA MESTA! Gađaj odozgo";
-            case EffectType.Mirror: return "OGLEDALO! Komande obrnute";
-            case EffectType.Ladders: return "MERDEVINE NESTAJU...";
-            case EffectType.Quake: return "ZEMLJOTRES!";
-            case EffectType.HeavyFeet: return "TEŠKE NOGE! Sporije i niže";
-            case EffectType.Monochrome: return "MONOHROMIJA! Sve je u jednoj boji";
+            case EffectType.Flip: return "UPSIDE DOWN!";
+            case EffectType.Swap: return "SWAP! Throw from above";
+            case EffectType.Mirror: return "MIRROR! Controls reversed";
+            case EffectType.Ladders: return "LADDERS VANISH...";
+            case EffectType.Quake: return "EARTHQUAKE!";
+            case EffectType.HeavyFeet: return "HEAVY FEET! Slower and lower";
+            case EffectType.Monochrome: return "MONOCHROME! All one color";
         }
         return t.ToString();
     }

@@ -18,6 +18,7 @@ public class HudSkin : MonoBehaviour
 
     [SerializeField] float pixel = 4f;          // uvecanje crteza (ceo broj = ostre ivice)
     [SerializeField] float rightMargin = 24f;
+    [SerializeField] float gemsY = -32f;        // centar reda gemova (iznad zdravlja)
     [SerializeField] float healthY = -78f;      // centar reda zdravlja (od vrha ekrana)
     [SerializeField] float hungerY = -124f;     // centar reda gladi
     [SerializeField] float levelY = -150f;      // vrh natpisa NIVO
@@ -53,6 +54,7 @@ public class HudSkin : MonoBehaviour
         SkinBar("ZdravljeBar", "hud_health", healthY, new Vector2(11f, 10f));
         SkinBar("GladBar", "hud_hunger", hungerY, new Vector2(11f, 11f));
         SkinBossBar();
+        BuildGemsRow();
 
         Transform lvl = Find("NivoText");
         if (lvl != null)
@@ -131,6 +133,52 @@ public class HudSkin : MonoBehaviour
         ir.pivot = new Vector2(1f, 0.5f);
         ir.sizeDelta = iconPixels * pixel;
         ir.anchoredPosition = new Vector2(-rightMargin - 40f * pixel - iconGap * pixel, y);
+    }
+
+    // ---------------- red sa gemovima: ikonica u koloni ikonica, broj u koloni traka ----------------
+
+    TMP_Text gemsText;
+
+    void OnEnable() { GameEvents.GemsChanged += OnGems; }
+    void OnDisable() { GameEvents.GemsChanged -= OnGems; }
+
+    void OnGems(int gems) { if (gemsText != null) gemsText.text = gems.ToString(); }
+
+    void BuildGemsRow()
+    {
+        Transform bar = Find("ZdravljeBar");
+        if (bar == null) return;
+        Transform parent = bar.parent;
+        float iconRight = -rightMargin - 40f * pixel - iconGap * pixel;
+
+        Transform existing = parent.Find("GemoviIkona");
+        GameObject go = existing != null ? existing.gameObject : new GameObject("GemoviIkona", typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(parent, false);
+        Image ic = go.GetComponent<Image>();
+        ic.sprite = S("hud_gem");
+        ic.raycastTarget = false;
+        RectTransform ir = (RectTransform)go.transform;
+        ir.anchorMin = ir.anchorMax = new Vector2(1f, 1f);
+        ir.pivot = new Vector2(1f, 0.5f);
+        ir.sizeDelta = new Vector2(13f, 11f) * pixel;          // isto uvecanje kao srce i batak
+        ir.anchoredPosition = new Vector2(iconRight, gemsY);
+
+        Transform tex = parent.Find("GemoviBroj");
+        GameObject tg = tex != null ? tex.gameObject : new GameObject("GemoviBroj", typeof(RectTransform), typeof(TextMeshProUGUI));
+        tg.transform.SetParent(parent, false);
+        gemsText = tg.GetComponent<TMP_Text>();
+        if (PixelFont.Asset != null) gemsText.font = PixelFont.Asset;
+        gemsText.fontSize = 6f * pixel;
+        gemsText.enableAutoSizing = false;
+        gemsText.color = new Color(0.95f, 0.9f, 0.78f);
+        gemsText.alignment = TextAlignmentOptions.MidlineLeft;
+        gemsText.raycastTarget = false;
+        RectTransform tr = gemsText.rectTransform;
+        tr.anchorMin = tr.anchorMax = new Vector2(1f, 1f);
+        tr.pivot = new Vector2(0f, 0.5f);                       // broj pocinje tamo gde pocinju trake
+        tr.sizeDelta = new Vector2(40f * pixel, 11f * pixel);
+        tr.anchoredPosition = new Vector2(-rightMargin - 40f * pixel, gemsY);
+        OnGems(PaymentService.HasInstance ? PaymentService.I.Gems : 0);
     }
 
     // traka gorile: isti stil (okvir + punjenje), zelena kao mahovina; velicina 150 x 14 ostaje,

@@ -272,7 +272,8 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
         rb.gravityScale = 0f;
         // pomeramo direktno po poziciji (ne preko brzine) da nas grane ne mogu zakociti
         rb.SetVel(Vector2.zero);
-        rb.position = new Vector2(ladder.CenterX, rb.position.y + input * cfg.climbSpeed * Time.fixedDeltaTime);
+        // MovePosition (ne rb.position): Kinematic telo se tako glatko interpolira izmedju fizickih koraka
+        rb.MovePosition(new Vector2(ladder.CenterX, rb.position.y + input * cfg.climbSpeed * Time.fixedDeltaTime));
 
         if (input > 0f && Feet >= ladder.TopY + 0.05f)
         {

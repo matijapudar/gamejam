@@ -50,13 +50,13 @@ public class MenuBinder : MonoBehaviour
         if (gm == null) return;
         if (s == GameState.Win)
         {
-            if (winScoreText != null) winScoreText.text = "Skor: " + gm.Score;
-            if (nextLevelText != null) nextLevelText.text = "Nivo " + (GameManager.Level + 1);
+            if (winScoreText != null) winScoreText.text = "Score: " + gm.Score;
+            if (nextLevelText != null) nextLevelText.text = "Level " + (GameManager.Level + 1);
         }
         else if (s == GameState.GameOver)
         {
-            if (gameOverScoreText != null) gameOverScoreText.text = "Skor: " + gm.Score;
-            if (gameOverHighText != null) gameOverHighText.text = "Rekord: " + gm.HighScore;
+            if (gameOverScoreText != null) gameOverScoreText.text = "Score: " + gm.Score;
+            if (gameOverHighText != null) gameOverHighText.text = "Best: " + gm.HighScore;
         }
     }
 
