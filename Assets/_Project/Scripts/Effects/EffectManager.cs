@@ -82,7 +82,8 @@ public class EffectManager : MonoBehaviour
 
     void OnGameState(GameState s)
     {
-        if (s != GameState.Playing) StopActive();
+        // pauza ne prekida efekat (vreme ionako stoji)
+        if (s != GameState.Playing && s != GameState.Paused) StopActive();
     }
 
     /// <summary>Pokreni nasumican efekat (ne isti kao prosli). Ne radi nista ako vec traje neki efekat.</summary>

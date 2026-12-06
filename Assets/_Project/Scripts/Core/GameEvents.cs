@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 // Zajednicki enum-i za ceo tim.
-public enum GameState { Title, Playing, Win, GameOver }
+public enum GameState { Title, Playing, Win, GameOver, Paused }
 public enum EffectType { Flip, Swap, Mirror, Ladders, Quake }
 
 /// <summary>

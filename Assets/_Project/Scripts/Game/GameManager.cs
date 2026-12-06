@@ -20,15 +20,20 @@ public class GameManager : MonoBehaviour
     [SerializeField] float gameOverDelay = 1.0f;
 
     public GameState State { get; private set; }
+
+    /// <summary>Dok svira uvodna spica igra stoji (nista se ne pomera, igrac ne moze da igra).</summary>
+    public static bool IntroHold { get; private set; }
     public int Score { get; private set; }
     public int HighScore { get; private set; }
 
     int lastPlayerHp;
     bool ending;
+    int stateFrame = -1;   // frejm u kom se stanje promenilo (da Esc ne okine dvaput)
 
     void Awake()
     {
         Instance = this;
+        IntroHold = false;
         if (Level < 1) Level = 1;
         Score = carriedScore;
         HighScore = PlayerPrefs.GetInt("highscore", 0);
@@ -65,10 +70,57 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
+        if (Time.frameCount == stateFrame) return;
+        if (State == GameState.Playing && !IntroHold && InputReader.PausePressed) { Pause(); return; }
+        if (State == GameState.Paused)
+        {
+            // Esc u pauzi: ako postoji PauseMenuBinder, on odlucuje (npr. prvo zatvori Kontrole)
+            if (InputReader.PausePressed && !PauseMenuBinder.HandlesInput) Resume();
+            return;
+        }
+
         if (!InputReader.StartPressed) return;
         if (State == GameState.Title) StartGame();
         else if (State == GameState.GameOver) Restart();
         else if (State == GameState.Win) NextLevel();
+    }
+
+    /// <summary>Zaustavi igru na 'seconds' sekundi (zove SoundBinder dok svira uvodna spica).</summary>
+    public void HoldForIntro(float seconds)
+    {
+        if (seconds <= 0f || State != GameState.Playing) return;
+        StopCoroutine("IntroRoutine");
+        StartCoroutine("IntroRoutine", seconds);
+    }
+
+    IEnumerator IntroRoutine(float seconds)
+    {
+        IntroHold = true;
+        Time.timeScale = 0f;
+        yield return new WaitForSecondsRealtime(seconds);
+        IntroHold = false;
+        if (State == GameState.Playing) Time.timeScale = 1f;
+    }
+
+    // ---- PAUZA ----
+
+    public void Pause()
+    {
+        if (State != GameState.Playing || IntroHold || ending) return;
+        SetState(GameState.Paused);
+    }
+
+    public void Resume()
+    {
+        if (State != GameState.Paused) return;
+        SetState(GameState.Playing);
+    }
+
+    /// <summary>Ponovo isti nivo, sa skorom sa pocetka nivoa.</summary>
+    public void RestartLevel()
+    {
+        skipTitle = true;
+        Reload();
     }
 
     // ---- dugmici / Enter ----
@@ -108,6 +160,7 @@ public class GameManager : MonoBehaviour
     void SetState(GameState s)
     {
         State = s;
+        stateFrame = Time.frameCount;
         Time.timeScale = s == GameState.Playing ? 1f : 0f;
         GameEvents.RaiseGameStateChanged(s);
     }

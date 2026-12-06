@@ -25,6 +25,8 @@ public class PlayerCarry : MonoBehaviour
     [SerializeField] LayerMask barrelMask;
     [SerializeField] Vector2 pickupOffset = new Vector2(0f, 0.4f);
     [SerializeField] string bossTag = "Boss";
+    [Tooltip("Velicina strelice za ciljanje (1 = osnovna).")]
+    [SerializeField] float arrowScale = 1.4f;
 
     public bool IsCarrying { get; private set; }
     public bool InfiniteBarrels { get { return swap; } }
@@ -35,7 +37,7 @@ public class PlayerCarry : MonoBehaviour
     float cooldown;
     Transform boss;
 
-    bool Playing { get { return GameManager.Instance == null || GameManager.Instance.State == GameState.Playing; } }
+    bool Playing { get { return GameManager.Instance == null || (GameManager.Instance.State == GameState.Playing && !GameManager.IntroHold); } }
 
     void Awake()
     {
@@ -88,7 +90,7 @@ public class PlayerCarry : MonoBehaviour
         sr.drawMode = SpriteDrawMode.Simple;
         sr.transform.localPosition = Vector3.zero;
         sr.transform.localRotation = Quaternion.identity;
-        sr.transform.localScale = Vector3.one;
+        sr.transform.localScale = Vector3.one * arrowScale;
     }
 
     void Update()

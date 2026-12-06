@@ -35,6 +35,17 @@ public class PlatformSegment : MonoBehaviour
 
     public bool IsBroken { get; private set; }
 
+    /// <summary>Pola sirine i visine grane u svetu (radi i kad je kolajder ugasen).</summary>
+    public Vector2 HalfSize
+    {
+        get
+        {
+            BoxCollider2D box = GetComponent<BoxCollider2D>();
+            Vector3 sc = transform.lossyScale;
+            return box != null ? new Vector2(box.size.x * Mathf.Abs(sc.x), box.size.y * Mathf.Abs(sc.y)) * 0.5f : Vector2.one * 0.25f;
+        }
+    }
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { All.Clear(); }
 

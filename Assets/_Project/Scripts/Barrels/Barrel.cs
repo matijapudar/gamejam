@@ -72,6 +72,11 @@ public class Barrel : MonoBehaviour, IPickupBarrel
         new System.Collections.Generic.HashSet<Climbable>();
     float prevX;
     bool hasPrevX;
+
+    // propadanje kroz rupu koju je napravio zemljotres
+    bool holeDrop;
+    float holeTargetY;      // centar bureta kad stigne na granu ispod (NaN = nema grane, pada van ekrana)
+    float holeVy;
     int dir = 1;
     float speed, targetSpeed;
     float rollTime, stopTimer, stuckTimer, restTime;
@@ -153,6 +158,8 @@ public class Barrel : MonoBehaviour, IPickupBarrel
         rollTime += dt;
 
         if (ladderDown != null) { LadderStep(c, dt); return; }
+        if (holeDrop) { HoleStep(dt); return; }
+        if (!stopping && TryHoleDrop()) return;
 
         Vector2 normal;
         bool grounded = CheckGround(out normal);
@@ -251,6 +258,56 @@ public class Barrel : MonoBehaviour, IPickupBarrel
         rb.SetVel(new Vector2(dir * targetSpeed, 0f));
     }
 
+    // ---------------- rupe od zemljotresa ----------------
+
+    // bure je iznad slomljene grane -> propadne kroz rupu (rupa je uza od bureta, pa ga pustamo kroz susedne grane)
+    bool TryHoleDrop()
+    {
+        if (col == null) return false;
+        float x = rb.position.x;
+        float bottom = col.bounds.min.y;
+        for (int i = 0; i < PlatformSegment.All.Count; i++)
+        {
+            PlatformSegment s = PlatformSegment.All[i];
+            if (s == null || !s.IsBroken) continue;
+            Vector2 half = s.HalfSize;
+            Vector3 p = s.transform.position;
+            if (Mathf.Abs(x - p.x) > half.x * 0.7f) continue;
+            float top = p.y + half.y;
+            if (bottom < top - 0.15f || bottom > top + 0.35f) continue;
+
+            // nadji granu ispod rupe
+            RaycastHit2D hit = Physics2D.Raycast(new Vector2(p.x, p.y - half.y - 0.05f), Vector2.down, 20f, groundMask);
+            holeTargetY = hit.collider != null ? hit.point.y + Radius : float.NaN;
+            holeDrop = true;
+            holeVy = Mathf.Min(0f, rb.GetVel().y);
+            rb.angularVelocity = 0f;
+            rb.SetVel(Vector2.zero);
+            rb.bodyType = RigidbodyType2D.Kinematic;        // prolazi kroz ivice susednih grana
+            rb.position = new Vector2(p.x, rb.position.y);
+            return true;
+        }
+        return false;
+    }
+
+    void HoleStep(float dt)
+    {
+        holeVy += Physics2D.gravity.y * rb.gravityScale * dt;
+        float y = rb.position.y + holeVy * dt;
+        bool landed = !float.IsNaN(holeTargetY) && y <= holeTargetY;
+        if (landed) y = holeTargetY;
+        rb.MovePosition(new Vector2(rb.position.x, y));
+        if (landed) EndHoleDrop(true); // bez grane ispod: pada dalje, Update ga skloni kad izadje iz ekrana
+    }
+
+    void EndHoleDrop(bool landed)
+    {
+        holeDrop = false;
+        hasPrevX = false;
+        rb.bodyType = RigidbodyType2D.Dynamic;
+        rb.SetVel(new Vector2(dir * targetSpeed, landed ? 0f : holeVy));
+    }
+
     bool CheckGround(out Vector2 normal)
     {
         normal = Vector2.up;
@@ -266,6 +323,7 @@ public class Barrel : MonoBehaviour, IPickupBarrel
     {
         if (resting || gone) return;
         if (ladderDown != null) EndLadder();
+        if (holeDrop) EndHoleDrop(true);
         resting = true;
         stopping = false;
         restTime = 0f;
