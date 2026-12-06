@@ -66,7 +66,8 @@ public class Earthquake : MonoBehaviour
     public void End()
     {
         StopAllCoroutines();
-        foreach (PlatformSegment s in broken) if (s != null) s.Restore(); // i one koje jos trepcu
+        // grane koje su vec pukle ostaju pukle; samo one koje jos trepcu (efekat prekinut) se vrate
+        foreach (PlatformSegment s in broken) if (s != null) s.Restore(); // rupe se zatvore na kraju efekta
         broken.Clear();
         if (active && CameraFX.Instance != null) CameraFX.Instance.StopShake();
         active = false;

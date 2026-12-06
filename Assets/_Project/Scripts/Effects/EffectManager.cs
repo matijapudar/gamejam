@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// Pokrece nasumican efekat kad igrac pojede pecurku (GameEvents.MushroomEaten).
-/// Efekti: Heal (odmah), Flip (naopacke), Mirror (ogledalo), Swap (zamena), Ladders (merdevine), Quake (zemljotres).
+/// Efekti: Heal (odmah), Flip (naopacke), Mirror (ogledalo), Swap (zamena), Ladders (merdevine), Quake (zemljotres), HeavyFeet (teske noge), Monochrome (jedna boja).
 ///  - isti efekat nikad dva puta zaredom
 ///  - samo jedan efekat odjednom: nova pecurka prekida aktivni efekat i pokrece novi
 ///  - nista se ne pokrece ako je gorila (ili igrac) mrtva
@@ -22,6 +22,8 @@ public class EffectManager : MonoBehaviour
     [SerializeField] SwapEffect swap;
     [SerializeField] LadderShuffle ladders;
     [SerializeField] Earthquake quake;
+    MonochromeEffect monochrome;   // dodaje se sam ako ga nema (scena se ne menja)
+    HeavyFeetEffect heavyFeet;   // dodaje se sam ako ga nema na objektu (scena se ne menja)
 
     [Header("Koji efekti mogu da ispadnu")]
     [SerializeField] bool allowHeal = true;
@@ -30,8 +32,10 @@ public class EffectManager : MonoBehaviour
     [SerializeField] bool allowSwap = true;
     [SerializeField] bool allowLadders = true;
     [SerializeField] bool allowQuake = true;
+    [SerializeField] bool allowHeavyFeet = true;
+    [SerializeField] bool allowMonochrome = true;
 
-    enum Choice { Heal, Flip, Mirror, Swap, Ladders, Quake }
+    enum Choice { Heal, Flip, Mirror, Swap, Ladders, Quake, HeavyFeet, Monochrome }
 
     bool hasLast;
     Choice last;
@@ -51,6 +55,10 @@ public class EffectManager : MonoBehaviour
         if (swap == null) swap = GetComponent<SwapEffect>();
         if (ladders == null) ladders = GetComponent<LadderShuffle>();
         if (quake == null) quake = GetComponent<Earthquake>();
+        heavyFeet = GetComponent<HeavyFeetEffect>();
+        if (heavyFeet == null) heavyFeet = gameObject.AddComponent<HeavyFeetEffect>();
+        monochrome = GetComponent<MonochromeEffect>();
+        if (monochrome == null) monochrome = gameObject.AddComponent<MonochromeEffect>();
     }
 
     void OnEnable()
@@ -97,7 +105,10 @@ public class EffectManager : MonoBehaviour
         if (allowMirror) pool.Add(Choice.Mirror);
         if (allowSwap && swap != null && swap.CanRun) pool.Add(Choice.Swap);
         if (allowLadders && ladders != null && ladders.CanRun) pool.Add(Choice.Ladders);
-        if (allowQuake && quake != null) pool.Add(Choice.Quake);
+        // Zemljotres je izbacen iz nasumicnog izbora (ne treba nam). Kod ostaje; za ponovno ukljucivanje vrati sledeci red:
+        // if (allowQuake && quake != null) pool.Add(Choice.Quake);
+        if (allowHeavyFeet && heavyFeet != null) pool.Add(Choice.HeavyFeet);
+        // Monohromija nije zaseban efekat: ukljucuje se sama zajedno sa Flip (naopacke). Test: "Test: Monohromija".
         if (hasLast && pool.Count > 1) pool.Remove(last);
         if (pool.Count == 0) return;
 
@@ -151,6 +162,7 @@ public class EffectManager : MonoBehaviour
             case EffectType.Flip:
                 CameraFX fx = CameraFX.Get();
                 if (fx != null) fx.SetFlipped(true);
+                if (monochrome != null) monochrome.Begin(); // naopacke = i sve poplavi
                 break;
             case EffectType.Mirror:
                 InputReader.InvertX = true;
@@ -164,6 +176,12 @@ public class EffectManager : MonoBehaviour
             case EffectType.Quake:
                 quake.Begin();
                 break;
+            case EffectType.HeavyFeet:
+                heavyFeet.Begin();
+                break;
+            case EffectType.Monochrome:
+                monochrome.Begin();
+                break;
         }
     }
 
@@ -173,6 +191,7 @@ public class EffectManager : MonoBehaviour
         {
             case EffectType.Flip:
                 if (CameraFX.Instance != null) CameraFX.Instance.SetFlipped(false);
+                if (monochrome != null) monochrome.End();
                 break;
             case EffectType.Mirror:
                 InputReader.InvertX = false;
@@ -185,6 +204,12 @@ public class EffectManager : MonoBehaviour
                 break;
             case EffectType.Quake:
                 if (quake != null) quake.End();
+                break;
+            case EffectType.HeavyFeet:
+                if (heavyFeet != null) heavyFeet.End();
+                break;
+            case EffectType.Monochrome:
+                if (monochrome != null) monochrome.End();
                 break;
         }
     }
@@ -207,15 +232,19 @@ public class EffectManager : MonoBehaviour
             case Choice.Mirror: return EffectType.Mirror;
             case Choice.Swap: return EffectType.Swap;
             case Choice.Ladders: return EffectType.Ladders;
+            case Choice.HeavyFeet: return EffectType.HeavyFeet;
+            case Choice.Monochrome: return EffectType.Monochrome;
             default: return EffectType.Quake;
         }
     }
 
-    static float Duration(EffectType t)
+    float Duration(EffectType t)
     {
         var c = GameConfig.I;
         switch (t)
         {
+            case EffectType.HeavyFeet: return heavyFeet != null ? heavyFeet.Duration : 8f;
+            case EffectType.Monochrome: return monochrome != null ? monochrome.Duration : 8f;
             case EffectType.Flip: return c.flipDuration;
             case EffectType.Mirror: return c.mirrorDuration;
             case EffectType.Swap: return c.swapDuration;
@@ -250,6 +279,8 @@ public class EffectManager : MonoBehaviour
     [ContextMenu("Test: Swap (zamena)")] void TestSwap() { TestRun(Choice.Swap); }
     [ContextMenu("Test: Ladders (merdevine)")] void TestLadders() { TestRun(Choice.Ladders); }
     [ContextMenu("Test: Quake (zemljotres)")] void TestQuake() { TestRun(Choice.Quake); }
+    [ContextMenu("Test: Teske noge")] void TestHeavyFeet() { TestRun(Choice.HeavyFeet); }
+    [ContextMenu("Test: Monohromija")] void TestMonochrome() { TestRun(Choice.Monochrome); }
     [ContextMenu("Test: prekini efekat")] void TestStop() { StopActive(); }
 
     void TestRun(Choice c)

@@ -192,6 +192,8 @@ public class HUDBinder : MonoBehaviour
             case EffectType.Mirror: return "OGLEDALO! Komande obrnute";
             case EffectType.Ladders: return "MERDEVINE NESTAJU...";
             case EffectType.Quake: return "ZEMLJOTRES!";
+            case EffectType.HeavyFeet: return "TEŠKE NOGE! Sporije i niže";
+            case EffectType.Monochrome: return "MONOHROMIJA! Sve je u jednoj boji";
         }
         return t.ToString();
     }
