@@ -30,6 +30,20 @@ public class GameManager : MonoBehaviour
     bool ending;
     int stateFrame = -1;   // frejm u kom se stanje promenilo (da Esc ne okine dvaput)
 
+    [Tooltip("Posle smrti ponudi CONTINUE? ekran (respawn za gemove).")]
+    [SerializeField] bool allowContinue = true;
+    float continueTimer;
+
+    /// <summary>Koliko je ostalo na CONTINUE? odbrojavanju (sekunde).</summary>
+    public float ContinueTimeLeft { get { return Mathf.Max(0f, continueTimer); } }
+    /// <summary>Ceka se odgovor servera za respawn.</summary>
+    public bool ContinueBusy { get; private set; }
+    /// <summary>Odbrojavanje stoji dok je prodavnica otvorena ili se ceka placanje.</summary>
+    public bool ContinuePaused
+    {
+        get { return ShopBinder.IsOpen || ContinueBusy || (PaymentService.HasInstance && PaymentService.I.PurchaseInProgress); }
+    }
+
     void Awake()
     {
         Instance = this;
@@ -79,6 +93,14 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        if (State == GameState.Continue)
+        {
+            if (!ContinuePaused) continueTimer -= Time.unscaledDeltaTime;
+            if (continueTimer <= 0f) { GiveUp(); return; }
+            if (InputReader.StartPressed && !ShopBinder.IsOpen) ContinueWithGems();
+            return;
+        }
+
         if (!InputReader.StartPressed) return;
         if (State == GameState.Title) StartGame();
         else if (State == GameState.GameOver) Restart();
@@ -121,6 +143,40 @@ public class GameManager : MonoBehaviour
     {
         skipTitle = true;
         Reload();
+    }
+
+    // ---- CONTINUE? (respawn za gemove) ----
+
+    /// <summary>Plati respawn gemovima (server proverava i skida gemove), pa nastavi.</summary>
+    public void ContinueWithGems()
+    {
+        if (State != GameState.Continue || ContinueBusy) return;
+        ContinueBusy = true;
+        PaymentService.I.SpendForRespawn(ok =>
+        {
+            ContinueBusy = false;
+            if (ok && State == GameState.Continue) Revive();
+        });
+    }
+
+    /// <summary>Odustani od nastavka -> KRAJ IGRE.</summary>
+    public void GiveUp()
+    {
+        if (State != GameState.Continue) return;
+        SetState(GameState.GameOver);
+        PlayerPrefs.Save();
+    }
+
+    void Revive()
+    {
+        PlayerController pc = PlayerController.Instance;
+        PlayerStats stats = pc != null ? pc.GetComponent<PlayerStats>() : null;
+        if (pc != null) pc.PrepareRespawn();
+        if (stats != null) stats.Revive();
+        ending = false;
+        SetState(GameState.Playing);
+        if (pc != null) GameEvents.RaisePlayerRespawned(pc.transform.position);
+        GameEvents.RaiseToast("Nastavljaš!");
     }
 
     // ---- dugmici / Enter ----
@@ -204,6 +260,13 @@ public class GameManager : MonoBehaviour
         {
             AddScore(lastPlayerHp * GameConfig.I.scorePerHpOnWin);
             SetState(GameState.Win);
+        }
+        else if (allowContinue)
+        {
+            continueTimer = GameConfig.I.continueSeconds;
+            ContinueBusy = false;
+            PaymentService.I.RefreshWallet();
+            SetState(GameState.Continue);
         }
         else
         {

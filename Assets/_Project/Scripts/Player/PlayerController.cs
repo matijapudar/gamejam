@@ -56,9 +56,12 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     float Feet { get { return groundCheck != null ? groundCheck.position.y : transform.position.y; } }
     bool CanAct { get { return GameManager.Instance == null || (GameManager.Instance.State == GameState.Playing && !GameManager.IntroHold); } }
 
+    Vector3 spawnPos;   // pocetna tacka (respawn ako je igrac pao sa mape)
+
     void Awake()
     {
         Instance = this;
+        spawnPos = transform.position;
         Facing = 1;
         rb = GetComponent<Rigidbody2D>();
         rb.freezeRotation = true;
@@ -353,6 +356,18 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     }
 
     /// <summary>Kraj zamene: igrac se vraca tamo gde je bio.</summary>
+    /// <summary>Zove GameManager pre respawna (CONTINUE?): igrac ostaje gde je pao, ili ide na start ako je pao sa mape.</summary>
+    public void PrepareRespawn()
+    {
+        StopClimb();
+        if (swapMode) ExitSwap();
+        jumpPassThrough = false;
+        rb.bodyType = RigidbodyType2D.Dynamic;
+        rb.gravityScale = baseGravity;
+        if (WorldUtil.BelowView(transform.position, 0f)) Teleport(spawnPos);
+        else { rb.SetVel(Vector2.zero); jumpLock = 0.05f; }
+    }
+
     public void ExitSwap()
     {
         if (!swapMode) return;

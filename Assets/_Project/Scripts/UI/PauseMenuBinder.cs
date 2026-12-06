@@ -235,7 +235,7 @@ public class PauseMenuBinder : MonoBehaviour
         // ikonica pauze gore desno (HUD)
         Image icon = Img("PauseIcon", transform, S("pauza_ikonica"), Image.Type.Simple);
         icon.SetNativeSize();
-        Place(icon.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-6f, -46f)); // ispod trake gorile
+        Place(icon.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-6f, -6f)); // gore desno, iznad traka zdravlja i gladi
         hudPauseButton = icon.gameObject.AddComponent<Button>();
         hudPauseButton.targetGraphic = icon;
         hudPauseButton.navigation = new Navigation { mode = Navigation.Mode.None };

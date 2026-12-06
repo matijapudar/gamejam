@@ -107,6 +107,15 @@ public class GameConfig : ScriptableObject
     [Header("Dev B - zvuk")]
     public int strongHitThreshold = 30;        // od ove stete pogodak gorile ima jak zvuk
 
+    [Header("Placanje i respawn (backend)")]
+    [Tooltip("Adresa backend servera (bez / na kraju). Lokalno: http://localhost:3000")]
+    public string backendUrl = "http://localhost:3000";
+    public int respawnCostGems = 100;        // samo za prikaz dok ne stigne cena sa servera
+    public float continueSeconds = 10f;      // odbrojavanje na CONTINUE? ekranu
+    public float respawnInvulnTime = 2.5f;   // neranjivost posle respawna
+    public float purchasePollInterval = 2f;  // koliko cesto igra pita da li je placeno
+    public float purchaseTimeout = 300f;     // posle ovoliko sekundi prestaje da ceka
+
     [Header("Skor")]
     public int scorePerDamage = 10;
     public int scoreMushroom = 50;

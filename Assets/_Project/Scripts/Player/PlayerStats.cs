@@ -98,6 +98,21 @@ public class PlayerStats : MonoBehaviour, IDamageable
         }
     }
 
+    /// <summary>Respawn posle placenog CONTINUE: puno zdravlje i glad, kratka neranjivost.</summary>
+    public void Revive()
+    {
+        var c = GameConfig.I;
+        IsDead = false;
+        Health = c.maxHealth;
+        Hunger = c.maxHunger;
+        hungerTimer = 0f;
+        starveTimer = 0f;
+        invuln = c.respawnInvulnTime;
+        if (visual != null) visual.enabled = true;
+        GameEvents.RaisePlayerHealthChanged(Health, c.maxHealth);
+        GameEvents.RaiseHungerChanged(Hunger, c.maxHunger);
+    }
+
     /// <summary>Odmah ubij igraca (npr. pao ispod mape).</summary>
     public void Kill()
     {

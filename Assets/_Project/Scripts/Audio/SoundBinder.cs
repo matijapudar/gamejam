@@ -144,6 +144,7 @@ public class SoundBinder : MonoBehaviour
         state = s;
         if (s == GameState.Paused) { musicSrc.Pause(); RefreshLoops(); return; }
         if (s == GameState.Playing && prev == GameState.Paused) { musicSrc.UnPause(); RefreshLoops(); return; }
+        if (s == GameState.Continue) { musicSrc.Stop(); RefreshLoops(); return; }   // tisina dok ceka CONTINUE?
         if (s == GameState.Win) { musicSrc.Stop(); PlayJingle(win); }
         else if (s == GameState.GameOver) { musicSrc.Stop(); PlayJingle(lose); }
         else if (s == GameState.Playing && !introPlayed) PlayIntro();

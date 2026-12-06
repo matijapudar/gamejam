@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 // Zajednicki enum-i za ceo tim.
-public enum GameState { Title, Playing, Win, GameOver, Paused }
+public enum GameState { Title, Playing, Win, GameOver, Paused, Continue }
 public enum EffectType { Flip, Swap, Mirror, Ladders, Quake }
 
 /// <summary>
@@ -37,7 +37,20 @@ public static class GameEvents
     public static event Action<GameState> GameStateChanged;
     public static event Action<int, int> ScoreChanged;          // (skor, rekord)
     public static event Action<int> LevelChanged;
-    public static event Action<string> Toast;                   // kratka poruka na sredini ekrana
+    public static event Action<string> Toast;
+
+    // ---- Placanje i respawn ----
+    public static event Action<int> GemsChanged;                // novo stanje novcanika
+    public static event Action PurchaseStarted;                 // igrac je otisao na Payten stranu
+    public static event Action<int> PurchaseCompleted;          // koliko je gemova stiglo
+    public static event Action<string> PurchaseFailed;          // poruka za igraca
+    public static event Action<Vector3> PlayerRespawned;        // igrac je nastavio posle CONTINUE?
+
+    public static void RaiseGemsChanged(int gems) { if (GemsChanged != null) GemsChanged(gems); }
+    public static void RaisePurchaseStarted() { if (PurchaseStarted != null) PurchaseStarted(); }
+    public static void RaisePurchaseCompleted(int gems) { if (PurchaseCompleted != null) PurchaseCompleted(gems); }
+    public static void RaisePurchaseFailed(string msg) { if (PurchaseFailed != null) PurchaseFailed(msg); }
+    public static void RaisePlayerRespawned(Vector3 pos) { if (PlayerRespawned != null) PlayerRespawned(pos); }                   // kratka poruka na sredini ekrana
 
     public static void RaisePlayerHealthChanged(int cur, int max) { if (PlayerHealthChanged != null) PlayerHealthChanged(cur, max); }
     public static void RaiseHungerChanged(float cur, float max) { if (HungerChanged != null) HungerChanged(cur, max); }

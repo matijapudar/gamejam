@@ -87,8 +87,9 @@ public class HUDBinder : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
         bool blink = Mathf.Repeat(Time.unscaledTime, 0.5f) < 0.25f;
 
-        if (healthFill != null) healthFill.color = (healthPct <= lowHealthPercent && blink) ? blinkColor : healthBase;
-        if (hungerFill != null) hungerFill.color = (hungerPct <= lowHungerPercent && blink) ? blinkColor : hungerBase;
+        // malo zdravlja / gladi: traka trepce (providna u svakom drugom trenutku)
+        if (healthFill != null) healthFill.color = (healthPct <= lowHealthPercent && blink) ? Faded(healthBase) : healthBase;
+        if (hungerFill != null) hungerFill.color = (hungerPct <= lowHungerPercent && blink) ? Faded(hungerBase) : hungerBase;
 
         if (effectActive)
         {
@@ -102,6 +103,15 @@ public class HUDBinder : MonoBehaviour
             toastTime -= dt;
             if (toastTime <= 0f && toastRoot != null) toastRoot.SetActive(false);
         }
+    }
+
+    static Color Faded(Color c) { return new Color(c.r, c.g, c.b, c.a * 0.3f); }
+
+    /// <summary>Ponovo procitaj osnovne boje traka (zove HudSkin kad postavi nove sprite-ove).</summary>
+    public void RefreshBaseColors()
+    {
+        if (healthFill != null) healthBase = healthFill.color;
+        if (hungerFill != null) hungerBase = hungerFill.color;
     }
 
     void OnHealth(int cur, int max)
