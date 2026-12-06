@@ -55,7 +55,10 @@ function save() {
 }
 function player(id) {
   if (!db.players[id]) db.players[id] = { gems: 0, cardToken: null, spends: [] };
-  return db.players[id];
+  const p = db.players[id];
+  // kartica sacuvana u mock rezimu ne vazi na pravom Payten-u (i obrnuto) -> zaboravi je
+  if (p.cardToken && p.cardMock !== MOCK) { p.cardToken = null; p.cardLast4 = ''; p.cardBrand = ''; }
+  return p;
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{3,40}$/;
@@ -107,10 +110,34 @@ function credit(order, info) {
   if (info && info.pgTranId) order.pgTranId = info.pgTranId;
   const p = player(order.playerId);
   p.gems += order.gems;
-  if (info && info.cardToken) p.cardToken = info.cardToken; // samo token, nikad broj kartice
+  if (info && info.cardToken) { p.cardToken = info.cardToken; p.cardMock = MOCK; } // samo token, nikad broj kartice
   save();
   log(`+${order.gems} gemova -> ${order.playerId} (porudzbina ${order.id})`);
+  if (order.saveCard) refreshSavedCard(order.playerId); // LVL 3: zapamti sacuvanu karticu
   return true;
+}
+
+// LVL 3 (save card): MSU cuva karticu, mi cuvamo SAMO cardToken + poslednje 4 cifre (za prikaz).
+// QUERYCARD vraca sve sacuvane kartice za CUSTOMER (= nas playerId).
+async function refreshSavedCard(playerId) {
+  try {
+    const r = await msu({ ACTION: 'QUERYCARD', ...creds(), CUSTOMER: playerId });
+    const list = Array.isArray(r.cardList) ? r.cardList : [];
+    if (r.responseCode !== '00' || list.length === 0) {
+      log(`QUERYCARD za ${playerId}: nema sacuvanih kartica (${r.responseCode || ''} ${r.responseMsg || ''})`);
+      return;
+    }
+    const c = list[list.length - 1];
+    const p = player(playerId);
+    p.cardToken = c.cardToken;
+    p.cardMock = MOCK;
+    p.cardLast4 = c.panLast4 || (c.pan ? String(c.pan).slice(-4) : '');
+    p.cardBrand = c.cardbrand || c.cardBrand || c.cardNetwork || 'CARD';
+    save();
+    log(`sacuvana kartica za ${playerId}: ${p.cardBrand} ****${p.cardLast4}`);
+  } catch (e) {
+    log('QUERYCARD greska:', e.message);
+  }
 }
 
 // ---------------- app ----------------
@@ -128,7 +155,10 @@ app.get('/api/shop', (req, res) => {
 app.get('/api/players/:id', (req, res) => {
   if (!ID_RE.test(req.params.id)) return res.status(400).json({ error: 'bad playerId' });
   const p = player(req.params.id);
-  res.json({ playerId: req.params.id, gems: p.gems, hasSavedCard: !!p.cardToken });
+  res.json({
+    playerId: req.params.id, gems: p.gems, hasSavedCard: !!p.cardToken,
+    savedCardLast4: p.cardToken ? (p.cardLast4 || '') : '', savedCardBrand: p.cardToken ? (p.cardBrand || 'CARD') : '',
+  });
 });
 
 // Trosenje gemova. Cenu zna server, klijent salje samo razlog i requestId (za ponovljen zahtev).
@@ -163,7 +193,8 @@ app.post('/api/orders', async (req, res) => {
   }
 
   // Nova porudzbina = novi MERCHANTPAYMENTID (sa prefiksom tima)
-  const orderId = `${TEAM_PREFIX}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+  // najvise 20 znakova (neke banke ne primaju duzi MERCHANTPAYMENTID)
+  const orderId = `${TEAM_PREFIX.slice(0, 6)}-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
   const params = {
     ACTION: 'SESSIONTOKEN',
     SESSIONTYPE: 'PAYMENTSESSION',
@@ -175,7 +206,7 @@ app.post('/api/orders', async (req, res) => {
     RETURNURL: `${BASE_URL}/pay/return`,
     LANGUAGE,
   };
-  if (saveCard) params.EXTRA = JSON.stringify({ SaveCard: 'YES' });
+  if (saveCard) params.EXTRA = JSON.stringify({ saveCard: 'YES' });   // Payten CIT/MIT dokument: "saveCard":"YES"
 
   try {
     const r = await msu(params);
@@ -185,7 +216,7 @@ app.post('/api/orders', async (req, res) => {
     }
     db.orders[orderId] = {
       id: orderId, playerId, packId: pack.id, gems: pack.gems, amount: pack.amount, currency: CURRENCY,
-      sessionToken: r.sessionToken, status: 'pending', credited: false,
+      sessionToken: r.sessionToken, status: 'pending', credited: false, saveCard: !!saveCard,
       createdAt: new Date().toISOString(), lastQuery: 0,
     };
     save();
@@ -195,6 +226,60 @@ app.post('/api/orders', async (req, res) => {
     log('SESSIONTOKEN greska:', e.message);
     res.status(502).json({ error: 'could not get a session token', detail: e.message });
   }
+});
+
+// LVL 3 one-click: SALE sa CARDTOKEN umesto kartice. Igrac sam klikne (CIT), server naplati odmah.
+app.post('/api/orders/oneclick', async (req, res) => {
+  const { playerId, packId } = req.body || {};
+  if (!ID_RE.test(String(playerId || ''))) return res.status(400).json({ ok: false, error: 'bad playerId' });
+  const pack = PACKS[packId];
+  if (!pack) return res.status(400).json({ ok: false, error: 'unknown pack' });
+  const p = player(playerId);
+  if (!p.cardToken) return res.status(409).json({ ok: false, needHpp: true, error: 'No saved card' });
+
+  const orderId = `${TEAM_PREFIX.slice(0, 6)}-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
+  const order = {
+    id: orderId, playerId, packId: pack.id, gems: pack.gems, amount: pack.amount, currency: CURRENCY,
+    status: 'pending', credited: false, oneClick: true, createdAt: new Date().toISOString(), lastQuery: 0,
+  };
+  db.orders[orderId] = order;
+  save();
+  try {
+    const r = await msu({
+      ACTION: 'SALE', ...creds(),
+      MERCHANTPAYMENTID: orderId, AMOUNT: pack.amount, CURRENCY,
+      CUSTOMER: playerId, CARDTOKEN: p.cardToken,
+    });
+    if (r.responseCode === '00') {
+      credit(order, { pgTranId: r.pgTranId });
+      log(`one-click ${orderId}: ${pack.gems} gemova sacuvanom karticom ****${p.cardLast4 || ''}`);
+      return res.json({ ok: true, orderId, gems: pack.gems, wallet: p.gems });
+    }
+    order.status = 'failed';
+    order.message = r.errorMsg || r.responseMsg || 'Payment failed';
+    save();
+    log(`one-click odbijen ${orderId}:`, r.responseCode, r.responseMsg, r.errorCode || '', r.errorMsg || '');
+    // nevazeca kartica -> zaboravi je, igrac ide na obicnu Payten stranu
+    if (r.errorCode === 'ERR10027') { p.cardToken = null; save(); }
+    return res.status(402).json({ ok: false, needHpp: true, error: order.message });
+  } catch (e) {
+    log('one-click greska:', e.message);
+    return res.status(502).json({ ok: false, needHpp: true, error: 'Payment service not reachable' });
+  }
+});
+
+// Igrac moze da obrise sacuvanu karticu (jasna saglasnost)
+app.post('/api/players/:id/forget-card', async (req, res) => {
+  const id = req.params.id;
+  if (!ID_RE.test(id)) return res.status(400).json({ error: 'bad playerId' });
+  const p = player(id);
+  if (p.cardToken) {
+    try { await msu({ ACTION: 'EWALLETDELETECARD', ...creds(), CARDTOKEN: p.cardToken }); } catch (_) { /* svejedno je brisemo kod nas */ }
+  }
+  p.cardToken = null; p.cardLast4 = ''; p.cardBrand = '';
+  save();
+  log(`kartica obrisana za ${id}`);
+  res.json({ ok: true });
 });
 
 // Igra ovde pita da li je placeno. Ako je i dalje "pending", povremeno pitamo MSU
@@ -262,6 +347,7 @@ function page(ok, msg) {
 if (MOCK) {
   const sessions = {};
   const trans = {};
+  const cards = {};   // customer -> [{cardToken, panLast4, cardbrand}]
 
   app.post('/mock/msu/api/v2', (req, res) => {
     const b = req.body || {};
@@ -269,8 +355,23 @@ if (MOCK) {
       if (!b.MERCHANTPAYMENTID || !b.AMOUNT || !b.RETURNURL) return res.json({ responseCode: '98', responseMsg: 'Declined', errorCode: 'ERR10000', errorMsg: 'Nedostaje parametar' });
       const token = crypto.randomBytes(16).toString('hex');
       let extra = {}; try { extra = JSON.parse(b.EXTRA || '{}'); } catch (_) { /* */ }
-      sessions[token] = { id: b.MERCHANTPAYMENTID, amount: b.AMOUNT, currency: b.CURRENCY, customer: b.CUSTOMER, returnUrl: b.RETURNURL, saveCard: extra.SaveCard === 'YES' };
+      sessions[token] = { id: b.MERCHANTPAYMENTID, amount: b.AMOUNT, currency: b.CURRENCY, customer: b.CUSTOMER, returnUrl: b.RETURNURL, saveCard: extra.SaveCard === 'YES' || extra.saveCard === 'YES' };
       return res.json({ sessionToken: token, responseCode: '00', responseMsg: 'Approved' });
+    }
+    if (b.ACTION === 'QUERYCARD') {
+      const list = cards[b.CUSTOMER] || [];
+      return res.json({ responseCode: '00', responseMsg: 'Approved', cardCount: list.length, cardList: list });
+    }
+    if (b.ACTION === 'SALE' && b.CARDTOKEN) {
+      const owner = Object.keys(cards).find(k => cards[k].some(c => c.cardToken === b.CARDTOKEN));
+      if (!owner) return res.json({ responseCode: '99', responseMsg: 'Declined', errorCode: 'ERR10027', errorMsg: 'Invalid card token' });
+      const pgTranId = 'PG' + Date.now();
+      trans[b.MERCHANTPAYMENTID] = { pgTranId, transactionStatus: 'AP', amount: b.AMOUNT, currency: b.CURRENCY, customerId: b.CUSTOMER };
+      return res.json({ responseCode: '00', responseMsg: 'Approved', pgTranId, merchantPaymentId: b.MERCHANTPAYMENTID });
+    }
+    if (b.ACTION === 'EWALLETDELETECARD') {
+      for (const k of Object.keys(cards)) cards[k] = cards[k].filter(c => c.cardToken !== b.CARDTOKEN);
+      return res.json({ responseCode: '00', responseMsg: 'Approved' });
     }
     if (b.ACTION === 'QUERYTRANSACTION') {
       const t = trans[b.MERCHANTPAYMENTID];
@@ -306,7 +407,10 @@ ${s.saveCard ? '<label><input type="checkbox" name="save" value="1" checked> Sav
       responseCode: ok ? '00' : '99', responseMsg: ok ? 'Approved' : 'Declined',
       pgTranId, random: crypto.randomBytes(8).toString('hex'),
     };
-    if (ok && req.body.save === '1') f.cardToken = crypto.randomBytes(8).toString('hex');
+    if (ok && req.body.save === '1') {
+      f.cardToken = crypto.randomBytes(8).toString('hex');
+      (cards[s.customer] = cards[s.customer] || []).push({ cardToken: f.cardToken, panLast4: '8652', cardbrand: 'MASTERCARD' });
+    }
     if (!ok) f.errorMsg = 'Card declined (test)';
     f.sdSha512 = sha512Hex([f.merchantPaymentId, f.customerId, f.sessionToken, f.responseCode, f.random, SECRET_KEY].join('|'));
     const inputs = Object.entries(f).map(([k, v]) => `<input type="hidden" name="${k}" value="${esc(v)}">`).join('');

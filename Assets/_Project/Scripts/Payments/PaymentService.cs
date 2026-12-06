@@ -34,6 +34,9 @@ public class PaymentService : MonoBehaviour
     public int Gems { get; private set; }
     public int RespawnCost { get; private set; }
     public bool HasSavedCard { get; private set; }
+    /// <summary>Sacuvana kartica za prikaz (npr. MASTERCARD, 8652). Token zna samo server.</summary>
+    public string SavedCardBrand { get; private set; }
+    public string SavedCardLast4 { get; private set; }
     public string Currency { get; private set; }
     public PackDto[] Packs { get; private set; }
     public bool PurchaseInProgress { get; private set; }
@@ -84,6 +87,8 @@ public class PaymentService : MonoBehaviour
             PlayerDto d = Parse<PlayerDto>(text);
             if (d == null) return;
             HasSavedCard = d.hasSavedCard;
+            SavedCardBrand = d.savedCardBrand;
+            SavedCardLast4 = d.savedCardLast4;
             SetGems(d.gems);
         }));
     }
@@ -130,6 +135,42 @@ public class PaymentService : MonoBehaviour
     }
 
     /// <summary>Igrac je odustao od cekanja (porudzbina na serveru ostaje; ako plati kasnije, gemovi stizu).</summary>
+    /// <summary>LVL 3 one-click: kupovina sacuvanom karticom, bez Payten strane (server naplati preko CARDTOKEN).</summary>
+    public void BuyPackOneClick(string packId)
+    {
+        if (PurchaseInProgress) return;
+        PurchaseInProgress = true;
+        GameEvents.RaisePurchaseStarted();
+        var body = new OneClickRequest { playerId = PlayerIdentity.Id, packId = packId };
+        StartCoroutine(Send("POST", "/api/orders/oneclick", JsonUtility.ToJson(body), (ok, text) =>
+        {
+            PurchaseInProgress = false;
+            OneClickResponse r = Parse<OneClickResponse>(text);
+            if (ok && r != null && r.ok)
+            {
+                SetGems(r.wallet);
+                GameEvents.RaisePurchaseCompleted(r.gems);
+                GameEvents.RaiseToast("+" + r.gems + " gems!");
+                return;
+            }
+            string msg = (r != null && !string.IsNullOrEmpty(r.error)) ? r.error : "Payment failed";
+            GameEvents.RaisePurchaseFailed(msg);
+            GameEvents.RaiseToast(msg);
+            RefreshWallet();   // ako je kartica nevazeca, server ju je zaboravio
+        }));
+    }
+
+    /// <summary>Igrac brise sacuvanu karticu.</summary>
+    public void ForgetSavedCard()
+    {
+        StartCoroutine(Send("POST", "/api/players/" + PlayerIdentity.Id + "/forget-card", "{}", (ok, text) =>
+        {
+            HasSavedCard = false;
+            SavedCardBrand = SavedCardLast4 = "";
+            GameEvents.RaiseGemsChanged(Gems);   // osvezi prodavnicu
+        }));
+    }
+
     public void CancelPurchase()
     {
         if (pollRoutine != null) StopCoroutine(pollRoutine);
@@ -221,7 +262,9 @@ public class PaymentService : MonoBehaviour
     // ---------------- JSON oblici (isti kao na backendu) ----------------
     [Serializable] public class PackDto { public string id; public string name; public int gems; public string amount; }
     [Serializable] class ShopDto { public string currency; public int respawnCost; public PackDto[] packs; }
-    [Serializable] class PlayerDto { public string playerId; public int gems; public bool hasSavedCard; }
+    [Serializable] class PlayerDto { public string playerId; public int gems; public bool hasSavedCard; public string savedCardBrand; public string savedCardLast4; }
+    [Serializable] class OneClickRequest { public string playerId; public string packId; }
+    [Serializable] class OneClickResponse { public bool ok; public string orderId; public int gems; public int wallet; public string error; public bool needHpp; }
     [Serializable] class SpendRequest { public string reason; public string requestId; }
     [Serializable] class SpendResponse { public bool ok; public int gems; public int needed; public bool repeated; }
     [Serializable] class OrderRequest { public string playerId; public string packId; public bool saveCard; }

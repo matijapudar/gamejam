@@ -64,6 +64,9 @@ public class GameConfig : ScriptableObject
     public float damagePerUnit = 1.3f;
     public int damageMin = 6;
     public int damageMax = 40;
+    [Tooltip("true = svaki sledeci pogodak gorile skida vise: 1. = step, 2. = 2*step, 3. = 3*step... (udaljenost se ne racuna)")]
+    public bool escalatingBossDamage = true;
+    public int bossDamageStep = 10;
     public Vector2 bossAimOffset = new Vector2(0f, 1.5f); // centar gorile u odnosu na njen pivot
 
     [Header("Dev B - burad, gorila, efekti")]

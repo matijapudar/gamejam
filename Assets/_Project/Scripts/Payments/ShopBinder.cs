@@ -20,6 +20,10 @@ public class ShopBinder : MonoBehaviour
     readonly Button[] packButtons = new Button[PackSlots];
     readonly TMP_Text[] packLabels = new TMP_Text[PackSlots];
     Toggle saveCardToggle;
+    TMP_Text saveCardLabel;
+    Button forgetCardButton;
+    bool savedMode;        // igrac ima sacuvanu karticu -> toggle znaci "plati sacuvanom karticom" (LVL 3 one-click)
+    bool oneClickPending;
     TMP_Text gemsText, statusText;
     Button closeButton, cancelWaitButton;
 
@@ -28,6 +32,7 @@ public class ShopBinder : MonoBehaviour
         Build();
         closeButton.onClick.AddListener(Close);
         cancelWaitButton.onClick.AddListener(() => PaymentService.I.CancelPurchase());
+        forgetCardButton.onClick.AddListener(() => { PaymentService.I.ForgetSavedCard(); SetStatus("Saved card removed"); });
         for (int i = 0; i < PackSlots; i++)
         {
             int index = i;
@@ -77,9 +82,19 @@ public class ShopBinder : MonoBehaviour
     {
         var packs = PaymentService.I.Packs;
         if (packs == null || index >= packs.Length) return;
-        bool save = saveCardToggle != null && saveCardToggle.isOn;
-        SetStatus("Opening the Payten page...");
-        PaymentService.I.BuyPack(packs[index].id, save);
+        bool toggle = saveCardToggle != null && saveCardToggle.isOn;
+        if (savedMode && toggle)
+        {
+            // LVL 3 one-click: igrac je kliknuo (CIT), server naplati sacuvanom karticom - bez browsera
+            oneClickPending = true;
+            SetStatus("Paying with saved card...");
+            PaymentService.I.BuyPackOneClick(packs[index].id);
+        }
+        else
+        {
+            SetStatus("Opening the Payten page...");
+            PaymentService.I.BuyPack(packs[index].id, !savedMode && toggle);
+        }
         Refresh();
     }
 
@@ -96,7 +111,18 @@ public class ShopBinder : MonoBehaviour
             packButtons[i].interactable = has && !ps.PurchaseInProgress;
             if (has) packLabels[i].text = packs[i].gems + " gems  -  " + packs[i].amount + " " + ps.Currency;
         }
-        cancelWaitButton.gameObject.SetActive(ps.PurchaseInProgress);
+        cancelWaitButton.gameObject.SetActive(ps.PurchaseInProgress && !oneClickPending);
+
+        // sacuvana kartica: toggle postaje "plati sacuvanom karticom" (podrazumevano ukljuceno)
+        if (ps.HasSavedCard != savedMode)
+        {
+            savedMode = ps.HasSavedCard;
+            saveCardToggle.isOn = savedMode;
+        }
+        saveCardLabel.text = !savedMode ? "Save card for next time"
+            : string.IsNullOrEmpty(ps.SavedCardLast4) ? "Pay with saved card"
+            : "Pay with saved " + (string.IsNullOrEmpty(ps.SavedCardBrand) ? "card" : ps.SavedCardBrand) + " ****" + ps.SavedCardLast4;
+        forgetCardButton.gameObject.SetActive(savedMode && !ps.PurchaseInProgress);
         if (!any && !ps.PurchaseInProgress) SetStatus(ps.Online ? "Loading packs..." : "No server connection (start the backend)");
     }
 
@@ -109,9 +135,9 @@ public class ShopBinder : MonoBehaviour
     }
 
     void OnGems(int g) { if (IsOpen) Refresh(); }
-    void OnStarted() { SetStatus("Pay in the browser, then come back..."); Refresh(); }
-    void OnCompleted(int gems) { SetStatus("You got " + gems + " gems!"); Refresh(); }
-    void OnFailed(string msg) { SetStatus(Ascii(msg)); Refresh(); }
+    void OnStarted() { SetStatus(oneClickPending ? "Paying with saved card..." : "Pay in the browser, then come back..."); Refresh(); }
+    void OnCompleted(int gems) { oneClickPending = false; SetStatus("You got " + gems + " gems!"); Refresh(); }
+    void OnFailed(string msg) { oneClickPending = false; SetStatus(Ascii(msg)); Refresh(); }
 
     // poruke sa servera mogu imati kvacice, a podrazumevani TMP font ih nema
     static string Ascii(string s)
@@ -139,16 +165,18 @@ public class ShopBinder : MonoBehaviour
         for (int i = 0; i < PackSlots; i++)
             packButtons[i] = UiKit.Button("Paket" + (i + 1), box.transform, 190f, 24f, new Vector2(0f, 34f - i * 28f), "...", out packLabels[i]);
 
-        saveCardToggle = MakeToggle(box.transform, new Vector2(0f, -54f), "Save card for next time");
+        saveCardToggle = MakeToggle(box.transform, new Vector2(0f, -54f), "Save card for next time", out saveCardLabel);
 
         statusText = UiKit.Text("Status", box.transform, "", 8f, UiKit.Gold);
         UiKit.Size(statusText.rectTransform, 220f, 12f, new Vector2(0f, -70f));
 
         closeButton = UiKit.Button("BtnZatvori", box.transform, 90f, 20f, new Vector2(-50f, -88f), "CLOSE", out _);
         cancelWaitButton = UiKit.Button("BtnOdustani", box.transform, 90f, 20f, new Vector2(50f, -88f), "CANCEL", out _);
+        forgetCardButton = UiKit.Button("BtnZaboravi", box.transform, 90f, 20f, new Vector2(50f, -88f), "FORGET CARD", out _);
+        forgetCardButton.gameObject.SetActive(false);
     }
 
-    Toggle MakeToggle(Transform parent, Vector2 pos, string text)
+    Toggle MakeToggle(Transform parent, Vector2 pos, string text, out TMP_Text labelOut)
     {
         GameObject root = new GameObject("SaveCard", typeof(RectTransform));
         root.transform.SetParent(parent, false);
@@ -173,6 +201,7 @@ public class ShopBinder : MonoBehaviour
         lr.offsetMin = new Vector2(26f, 0f);
         lr.offsetMax = Vector2.zero;
         label.alignment = TextAlignmentOptions.Left;
+        labelOut = label;
 
         Toggle t = root.AddComponent<Toggle>();
         t.targetGraphic = box;

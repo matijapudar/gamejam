@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// Bure koje je igrac bacio. Prefab:
@@ -43,6 +44,19 @@ public class ThrownBarrel : MonoBehaviour
         if (life <= 0f) Destroy(gameObject);
     }
 
+    // ---- rastuca steta: 1. pogodak = 10, 2. = 20, 3. = 30 ... (broji se od pocetka nivoa) ----
+    static int bossHits;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetHits()
+    {
+        bossHits = 0;
+        SceneManager.sceneLoaded -= OnSceneLoaded;
+        SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    static void OnSceneLoaded(Scene s, LoadSceneMode m) { bossHits = 0; }   // novi nivo / restart
+
     void OnTriggerEnter2D(Collider2D other)
     {
         if (done) return;
@@ -54,6 +68,12 @@ public class ThrownBarrel : MonoBehaviour
         if (target == null) return;
 
         done = true;
+        var c = GameConfig.I;
+        if (c.escalatingBossDamage)
+        {
+            bossHits++;
+            damage = c.bossDamageStep * bossHits;   // 10, 20, 30, 40, 50...
+        }
         target.TakeDamage(damage);
         GameEvents.RaiseBossHit(damage, transform.position);
         if (hitEffectPrefab != null) Instantiate(hitEffectPrefab, transform.position, Quaternion.identity);

@@ -5,22 +5,24 @@ using UnityEngine.TextCore.LowLevel;
 using TMPro;
 
 /// <summary>
-/// Pixel font za sav tekst u igri (Press Start 2P, licenca OFL - Resources/Fonts/OFL.txt).
-///  - PixelFont.Asset: TMP font napravljen iz Resources/Fonts/PressStart2P-Regular.ttf
+/// Pixel font za sav tekst u igri: KonkeyPixel (tanka 5x7 pixel slova, ista kao prvi natpisi u pauzi).
+///  - PixelFont.Asset: TMP font napravljen iz Resources/Fonts/KonkeyPixel.ttf
+///  - znak koji KonkeyPixel nema crta se iz Press Start 2P (rezervni font, licenca OFL - Resources/Fonts/OFL.txt)
 ///  - svaki TMP tekst u sceni (i onaj koji nastane kasnije, npr. brojevi stete) dobija ovaj font
 ///  - tekst koji je u sceni ostao na srpskom se prevodi na engleski (tabela ispod)
-///  - font je sirok, pa se velicina teksta sama smanji ako ne staje (auto size)
+///  - ako tekst ne staje, velicina se sama smanji (auto size)
 ///
 /// NISTA NE TREBA PODESAVATI U SCENI: skripta sama napravi sebe u svakoj sceni.
 /// </summary>
 public class PixelFont : MonoBehaviour
 {
-    const string FontPath = "Fonts/PressStart2P-Regular";
+    const string FontPath = "Fonts/KonkeyPixel";
+    const string FallbackPath = "Fonts/PressStart2P-Regular";
 
     static TMP_FontAsset asset;
     static bool tried;
 
-    /// <summary>Pixel font (null ako .ttf nije nadjen).</summary>
+    /// <summary>Pixel font (null ako nijedan .ttf nije nadjen).</summary>
     public static TMP_FontAsset Asset
     {
         get
@@ -28,15 +30,31 @@ public class PixelFont : MonoBehaviour
             if (asset == null && !tried)
             {
                 tried = true;
-                Font f = Resources.Load<Font>(FontPath);
-                if (f == null) { Debug.LogWarning("PixelFont: nema fonta Resources/" + FontPath); return null; }
-                // velicina 32 = 4 x 8 piksela fonta -> ostre ivice slova
-                asset = TMP_FontAsset.CreateFontAsset(f, 32, 4, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic);
-                if (asset != null) asset.name = "PressStart2P (pixel)";
-                else Debug.LogWarning("PixelFont: TMP font nije napravljen iz " + FontPath);
+                // oba fonta: 1 piksel slova = 1/8 velicine fonta (ista visina slova kao do sada)
+                // KonkeyPixel: 64 = 8 piksela atlasa po pikselu slova -> ostre, kockaste ivice na svakoj velicini
+                asset = Make(FontPath, 64, 8, "KonkeyPixel (pixel)");
+                // Press Start 2P: 32 = 4 x 8
+                TMP_FontAsset backup = Make(FallbackPath, 32, 4, "PressStart2P (rezerva)");
+                if (asset == null) asset = backup;
+                else if (backup != null)
+                {
+                    if (asset.fallbackFontAssetTable == null) asset.fallbackFontAssetTable = new List<TMP_FontAsset>();
+                    asset.fallbackFontAssetTable.Add(backup);
+                }
+                if (asset == null) Debug.LogWarning("PixelFont: nema fonta u Resources/" + FontPath);
             }
             return asset;
         }
+    }
+
+    static TMP_FontAsset Make(string path, int size, int padding, string name)
+    {
+        Font f = Resources.Load<Font>(path);
+        if (f == null) return null;
+        TMP_FontAsset a = TMP_FontAsset.CreateFontAsset(f, size, padding, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic);
+        if (a != null) a.name = name;
+        else Debug.LogWarning("PixelFont: TMP font nije napravljen iz " + path);
+        return a;
     }
 
     /// <summary>Postavi pixel font na tekst i ukljuci smanjivanje ako ne staje.</summary>
@@ -76,6 +94,8 @@ public class PixelFont : MonoBehaviour
         { "Rekord: 0", "Best: 0" },
         { "NIVO 1", "LEVEL 1" },
         { "Nivo 2", "Level 2" },
+        { "DONKEY KONG", "KONKEY DONG" },
+        { "Donkey Kong", "Konkey Dong" },
     };
 
     float timer;
