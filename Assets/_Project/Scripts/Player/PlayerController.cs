@@ -54,7 +54,7 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
     public int Facing { get; private set; }
 
     float Feet { get { return groundCheck != null ? groundCheck.position.y : transform.position.y; } }
-    bool CanAct { get { return GameManager.Instance == null || GameManager.Instance.State == GameState.Playing; } }
+    bool CanAct { get { return GameManager.Instance == null || (GameManager.Instance.State == GameState.Playing && !GameManager.IntroHold); } }
 
     void Awake()
     {
@@ -113,12 +113,25 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
 
         if (IsClimbing) { ClimbStep(cfg); return; }
 
+        // pao ispod mape (npr. kroz rupu na donjem spratu) -> umire
+        if (WorldUtil.BelowView(transform.position, 0.5f))
+        {
+            PlayerStats ps = GetComponent<PlayerStats>();
+            if (ps != null && !ps.IsDead) ps.Kill();
+            rb.SetVel(Vector2.zero);
+            rb.bodyType = RigidbodyType2D.Kinematic;   // ne pada dalje u beskraj
+            return;
+        }
+
         // u padu, kad se spustimo blizu visine odakle smo skocili i telo vise nije
         // u spratu iznad, platforme opet drze igraca (inace bi ga sprat iznad "zakacio")
         if (jumpPassThrough && rb.GetVel().y <= 0f && Feet <= jumpFloorY + JumpLandTolerance)
         {
             if (!BodyInsidePlatform() || Feet <= jumpFloorY - 0.15f) EndJumpPassThrough();
         }
+
+        // stoji iznad rupe od zemljotresa -> propadne na sprat ispod
+        if (!jumpPassThrough) TryHoleFall();
 
         IsGrounded = CheckGround();
         wasGrounded = IsGrounded;
@@ -175,6 +188,36 @@ public class PlayerController : MonoBehaviour, ISwapParticipant
         rb.bodyType = RigidbodyType2D.Kinematic;
         rb.SetVel(v);
         GameEvents.RaiseJumped();
+    }
+
+    // Rupa (slomljena grana) je jedva sira od igraca, pa bi ga susedne grane zadrzale.
+    // Zato kroz rupu pada isto kao u skoku (Kinematic), dok ne stigne na sprat ispod.
+    void TryHoleFall()
+    {
+        float x = rb.position.x;
+        float feet = Feet;
+        for (int i = 0; i < PlatformSegment.All.Count; i++)
+        {
+            PlatformSegment s = PlatformSegment.All[i];
+            if (s == null || !s.IsBroken) continue;
+            Vector2 half = s.HalfSize;
+            Vector3 p = s.transform.position;
+            if (Mathf.Abs(x - p.x) > half.x * 0.6f) continue;
+            float top = p.y + half.y;
+            if (feet < top - 0.2f || feet > top + 0.25f) continue;
+
+            RaycastHit2D hit = Physics2D.Raycast(new Vector2(p.x, p.y - half.y - 0.05f), Vector2.down, 20f, groundMask);
+            jumpFloorY = hit.collider != null ? hit.point.y : -1000f;   // sprat na koji ce pasti
+            jumpPassThrough = true;
+            jumpLock = 0.1f;
+            IsGrounded = false;
+            wasGrounded = false;
+            rb.bodyType = RigidbodyType2D.Kinematic;
+            rb.gravityScale = baseGravity;
+            rb.position = new Vector2(p.x, rb.position.y);
+            rb.SetVel(new Vector2(0f, Mathf.Min(0f, rb.GetVel().y)));
+            return;
+        }
     }
 
     /// <summary>Da li se telo igraca (bez stopala) preklapa sa nekom platformom.</summary>

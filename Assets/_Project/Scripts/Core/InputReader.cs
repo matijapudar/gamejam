@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 /// Jedino mesto gde se cita tastatura. Radi i sa starim Input Managerom i sa novim Input System paketom.
 /// Dev B za efekat ogledala samo postavi InputReader.InvertX = true (i vrati na false kad efekat prodje).
 ///
-/// Kontrole: strelice / WASD = kretanje i penjanje, Space = skok, X / E / J = uhvati-baci, Enter = start.
+/// Kontrole: strelice / WASD = kretanje i penjanje, Space = skok, X / E / J = uhvati-baci, Enter = start, Esc / P = pauza.
 /// </summary>
 public static class InputReader
 {
@@ -39,8 +39,9 @@ public static class InputReader
     public static bool JumpPressed { get { return Pressed(Btn.Jump); } }
     public static bool ActionPressed { get { return Pressed(Btn.Action); } }
     public static bool StartPressed { get { return Pressed(Btn.Start); } }
+    public static bool PausePressed { get { return Pressed(Btn.Pause); } }
 
-    enum Btn { Left, Right, Up, Down, Jump, Action, Start }
+    enum Btn { Left, Right, Up, Down, Jump, Action, Start, Pause }
 
 #if ENABLE_INPUT_SYSTEM
     static bool Held(Btn k)
@@ -56,6 +57,7 @@ public static class InputReader
             case Btn.Jump: return kb.spaceKey.isPressed;
             case Btn.Action: return kb.xKey.isPressed || kb.eKey.isPressed || kb.jKey.isPressed;
             case Btn.Start: return kb.enterKey.isPressed || kb.numpadEnterKey.isPressed;
+            case Btn.Pause: return kb.escapeKey.isPressed || kb.pKey.isPressed;
         }
         return false;
     }
@@ -73,6 +75,7 @@ public static class InputReader
             case Btn.Jump: return kb.spaceKey.wasPressedThisFrame;
             case Btn.Action: return kb.xKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame;
             case Btn.Start: return kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame;
+            case Btn.Pause: return kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame;
         }
         return false;
     }
@@ -88,6 +91,7 @@ public static class InputReader
             case Btn.Jump: return Input.GetKey(KeyCode.Space);
             case Btn.Action: return Input.GetKey(KeyCode.X) || Input.GetKey(KeyCode.E) || Input.GetKey(KeyCode.J);
             case Btn.Start: return Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter);
+            case Btn.Pause: return Input.GetKey(KeyCode.Escape) || Input.GetKey(KeyCode.P);
         }
         return false;
     }
@@ -103,6 +107,7 @@ public static class InputReader
             case Btn.Jump: return Input.GetKeyDown(KeyCode.Space);
             case Btn.Action: return Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.J);
             case Btn.Start: return Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+            case Btn.Pause: return Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P);
         }
         return false;
     }

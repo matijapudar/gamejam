@@ -98,6 +98,13 @@ public class PlayerStats : MonoBehaviour, IDamageable
         }
     }
 
+    /// <summary>Odmah ubij igraca (npr. pao ispod mape).</summary>
+    public void Kill()
+    {
+        if (IsDead) return;
+        ApplyDamage(Mathf.Max(1, Health), false);
+    }
+
     public void Heal(int amount)
     {
         if (IsDead) return;

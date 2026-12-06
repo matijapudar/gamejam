@@ -90,7 +90,8 @@ public class EffectManager : MonoBehaviour
 
     void OnGameState(GameState s)
     {
-        if (s != GameState.Playing) StopActive();
+        // pauza ne prekida efekat (vreme ionako stoji)
+        if (s != GameState.Playing && s != GameState.Paused) StopActive();
     }
 
     /// <summary>Pokreni nasumican efekat (ne isti kao prosli). Ne radi nista ako vec traje neki efekat.</summary>
@@ -99,15 +100,14 @@ public class EffectManager : MonoBehaviour
         if (!CanStart()) return;
 
         List<Choice> pool = new List<Choice>();
-        // PRIVREMENO: za test je ukljucen samo Flip (naopacke + plava boja). Ostali su zakomentarisani; odkomentarisi redove da se vrate.
-        // if (allowHeal) pool.Add(Choice.Heal);
+        if (allowHeal) pool.Add(Choice.Heal);
         if (allowFlip) pool.Add(Choice.Flip);
-        // if (allowMirror) pool.Add(Choice.Mirror);
-        // if (allowSwap && swap != null && swap.CanRun) pool.Add(Choice.Swap);
-        // if (allowLadders && ladders != null && ladders.CanRun) pool.Add(Choice.Ladders);
+        if (allowMirror) pool.Add(Choice.Mirror);
+        if (allowSwap && swap != null && swap.CanRun) pool.Add(Choice.Swap);
+        if (allowLadders && ladders != null && ladders.CanRun) pool.Add(Choice.Ladders);
         // Zemljotres je izbacen iz nasumicnog izbora (ne treba nam). Kod ostaje; za ponovno ukljucivanje vrati sledeci red:
         // if (allowQuake && quake != null) pool.Add(Choice.Quake);
-        // if (allowHeavyFeet && heavyFeet != null) pool.Add(Choice.HeavyFeet);
+        if (allowHeavyFeet && heavyFeet != null) pool.Add(Choice.HeavyFeet);
         // Monohromija nije zaseban efekat: ukljucuje se sama zajedno sa Flip (naopacke). Test: "Test: Monohromija".
         if (hasLast && pool.Count > 1) pool.Remove(last);
         if (pool.Count == 0) return;

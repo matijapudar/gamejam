@@ -57,7 +57,7 @@ public class GameConfig : ScriptableObject
 
     [Header("Ciljanje (strelica)")]
     public float aimSwingAngle = 77f;      // stepeni levo/desno od vertikale
-    public float aimSwingSpeed = 5f;       // brzina njihanja
+    public float aimSwingSpeed = 3f;       // brzina njihanja
 
     [Header("Steta po gorili: base - udaljenost * perUnit, ograniceno na [min, max]")]
     public float damageBase = 46f;
@@ -75,7 +75,8 @@ public class GameConfig : ScriptableObject
     public float swapDuration = 9f;
     public float mirrorDuration = 8f;
     public float laddersDuration = 3.3f;
-    public float quakeDuration = 2.8f;
+    public float quakeDuration = 18f;          // koliko dugo grane ostaju slomljene (ceo efekat)
+    public float quakeShakeDuration = 2.8f;    // koliko se trese, pucaju grane i padaju ostaci (pocetak efekta)
 
     [Header("Dev B - bure")]
     public float barrelSpeedMin = 2f;          // zalet (nasumicno izmedju min i max)
@@ -88,8 +89,8 @@ public class GameConfig : ScriptableObject
     public float barrelLadderSpeed = 1.8f;     // brzina spustanja niz merdevine
 
     [Header("Dev B - gorila")]
-    public float gorillaThrowIntervalMin = 1.8f;
-    public float gorillaThrowIntervalMax = 3.5f;
+    public float gorillaThrowIntervalMin = 1f;
+    public float gorillaThrowIntervalMax = 1f;
     public float gorillaThrowSpeedupPerLevel = 0.15f; // interval kraci po nivou
     public float swapGorillaWalkSpeed = 1.5f;
     public float swapGorillaThrowInterval = 1.6f;

@@ -12,6 +12,11 @@ public class SoundBinder : MonoBehaviour
 {
     [Header("Muzika (petlja)")]
     [SerializeField] AudioClip music;
+    [Tooltip("Brza muzika kad gorili ostane malo zdravlja.")]
+    [SerializeField] AudioClip musicFast;
+    [Range(0f, 1f)] [SerializeField] float fastMusicBelow = 0.3f;   // deo zdravlja gorile
+    [Tooltip("Kratka melodija kad igra krene (posle nje krece muzika).")]
+    [SerializeField] AudioClip startJingle;
 
     [Header("Igrac")]
     [SerializeField] AudioClip jump;
@@ -38,6 +43,7 @@ public class SoundBinder : MonoBehaviour
     [SerializeField] AudioClip quakeRumbleLoop;    // petlja dok traje zemljotres
 
     [Header("Kraj igre")]
+    [SerializeField] AudioClip playerDeath;    // cim igrac umre (pre ekrana Kraj igre)
     [SerializeField] AudioClip win;
     [SerializeField] AudioClip lose;
 
@@ -51,9 +57,18 @@ public class SoundBinder : MonoBehaviour
     GameState state = GameState.Playing;   // test scena bez GameManager-a = igra u toku
     int rolling;
     bool quakeOn;
+    AudioClip currentMusic;
+    bool introPlayed;   // uvodna spica je vec pustena u ovoj sceni
+    bool bossLow;       // gorili ostalo malo zdravlja
+    bool fastEffect;    // traje efekat naopacke (Flip) ili zamena sa gorilom (Swap)
+    // gde je koja muzika stala, da nastavi odatle kad se vrati (a ne ispocetka)
+    readonly System.Collections.Generic.Dictionary<AudioClip, int> musicPos =
+        new System.Collections.Generic.Dictionary<AudioClip, int>();
 
     void Awake()
     {
+        AutoLoadClips();
+        currentMusic = music;
         musicSrc = NewSource(true, musicVolume);
         sfxSrc = NewSource(false, sfxVolume);
         rollSrc = NewSource(true, rollVolume);
@@ -83,6 +98,8 @@ public class SoundBinder : MonoBehaviour
         GameEvents.EffectStarted += OnEffectStarted;
         GameEvents.EffectEnded += OnEffectEnded;
 
+        GameEvents.PlayerDied += OnPlayerDied;
+        GameEvents.BossHealthChanged += OnBossHealth;
         WorldEvents.GorillaThrew += OnGorillaThrew;
         WorldEvents.BarrelBurned += OnBurned;
         WorldEvents.RollingCountChanged += OnRolling;
@@ -102,6 +119,8 @@ public class SoundBinder : MonoBehaviour
         GameEvents.EffectStarted -= OnEffectStarted;
         GameEvents.EffectEnded -= OnEffectEnded;
 
+        GameEvents.PlayerDied -= OnPlayerDied;
+        GameEvents.BossHealthChanged -= OnBossHealth;
         WorldEvents.GorillaThrew -= OnGorillaThrew;
         WorldEvents.BarrelBurned -= OnBurned;
         WorldEvents.RollingCountChanged -= OnRolling;
@@ -112,7 +131,8 @@ public class SoundBinder : MonoBehaviour
     {
         if (GameManager.Instance != null) state = GameManager.Instance.State;
         rolling = Barrel.RollingCount;
-        if (state != GameState.Win && state != GameState.GameOver) StartMusic();
+        if (state == GameState.Playing && !introPlayed) PlayIntro();       // sledeci nivo / ponovo
+        else if (state != GameState.Win && state != GameState.GameOver && !introPlayed) StartMusic();
         RefreshLoops();
     }
 
@@ -120,11 +140,68 @@ public class SoundBinder : MonoBehaviour
 
     void OnState(GameState s)
     {
+        GameState prev = state;
         state = s;
-        if (s == GameState.Win) { musicSrc.Stop(); Play(win); }
-        else if (s == GameState.GameOver) { musicSrc.Stop(); Play(lose); }
+        if (s == GameState.Paused) { musicSrc.Pause(); RefreshLoops(); return; }
+        if (s == GameState.Playing && prev == GameState.Paused) { musicSrc.UnPause(); RefreshLoops(); return; }
+        if (s == GameState.Win) { musicSrc.Stop(); PlayJingle(win); }
+        else if (s == GameState.GameOver) { musicSrc.Stop(); PlayJingle(lose); }
+        else if (s == GameState.Playing && !introPlayed) PlayIntro();
         else StartMusic();
         RefreshLoops();
+    }
+
+    void OnPlayerDied()
+    {
+        if (musicSrc != null) musicSrc.Stop();
+        PlayJingle(playerDeath);
+    }
+
+    // igra krece: prvo uvodna spica (igra stoji dok ona svira), pa muzika
+    void PlayIntro()
+    {
+        introPlayed = true;
+        if (startJingle == null) { StartMusic(); return; }
+        musicSrc.Stop();
+        PlayJingle(startJingle);
+        if (GameManager.Instance != null) GameManager.Instance.HoldForIntro(startJingle.length);
+        if (currentMusic != null)
+        {
+            musicSrc.clip = currentMusic;
+            musicSrc.volume = musicVolume;
+            musicSrc.PlayDelayed(startJingle.length);
+        }
+    }
+
+    // kad gorili ostane malo zdravlja, prebaci na brzu muziku
+    void OnBossHealth(int cur, int max)
+    {
+        if (max <= 0) return;
+        bossLow = cur > 0 && cur <= max * fastMusicBelow;
+        UpdateMusic();
+    }
+
+    // brza muzika: malo zdravlja gorile, ili efekat naopacke / zamena sa gorilom
+    void UpdateMusic()
+    {
+        if (musicFast == null) return;
+        AudioClip want = (bossLow || fastEffect) ? musicFast : music;
+        if (want == null || want == currentMusic) return;
+
+        // zapamti gde je trenutna muzika stala
+        if (musicSrc != null && currentMusic != null && musicSrc.clip == currentMusic && musicSrc.isPlaying)
+            musicPos[currentMusic] = musicSrc.timeSamples;
+
+        currentMusic = want;
+        if (state == GameState.Playing && musicSrc != null)
+        {
+            musicSrc.Stop();
+            musicSrc.clip = currentMusic;
+            int pos;
+            musicSrc.timeSamples = musicPos.TryGetValue(currentMusic, out pos) && pos < currentMusic.samples ? pos : 0;
+            musicSrc.volume = musicVolume;
+            musicSrc.Play();
+        }
     }
 
     void OnJumped() { Play(jump); }
@@ -144,6 +221,8 @@ public class SoundBinder : MonoBehaviour
 
     void OnEffectStarted(EffectType type, float duration)
     {
+        fastEffect = type == EffectType.Flip || type == EffectType.Swap;
+        UpdateMusic();
         switch (type)
         {
             case EffectType.Flip: Play(effectFlip); break;
@@ -156,6 +235,11 @@ public class SoundBinder : MonoBehaviour
 
     void OnEffectEnded(EffectType type)
     {
+        if (type == EffectType.Flip || type == EffectType.Swap)
+        {
+            fastEffect = false;
+            UpdateMusic();
+        }
         if (type != EffectType.Quake) return;
         quakeOn = false;
         RefreshLoops();
@@ -176,12 +260,43 @@ public class SoundBinder : MonoBehaviour
         sfxSrc.PlayOneShot(clip);
     }
 
+    // spice (start, pobeda, poraz, smrt) su muzika, pa sviraju jacinom muzike, ne efekata
+    void PlayJingle(AudioClip clip)
+    {
+        if (clip == null || sfxSrc == null) return;
+        sfxSrc.volume = sfxVolume;
+        sfxSrc.PlayOneShot(clip, sfxVolume > 0.001f ? musicVolume / sfxVolume : 0f);
+    }
+
     void StartMusic()
     {
-        if (music == null || musicSrc == null) return;
+        if (currentMusic == null || musicSrc == null) return;
         musicSrc.volume = musicVolume;
-        if (musicSrc.clip != music) musicSrc.clip = music;
+        if (musicSrc.clip != currentMusic) musicSrc.clip = currentMusic;
         if (!musicSrc.isPlaying) musicSrc.Play();
+    }
+
+    // Prazni slotovi se sami popune zvukovima iz Assets/_Project/Resources/Audio (po imenu fajla).
+    // Ako prevuces drugi zvuk u slot u Inspectoru, on ima prednost.
+    void AutoLoadClips()
+    {
+        music          = Load(music, "main_theme");
+        musicFast      = Load(musicFast, "speed");
+        startJingle    = Load(startJingle, "start");
+        jump           = Load(jump, "skok");
+        barrelThrow    = Load(barrelThrow, "bacanje_bureta");
+        playerHurt     = Load(playerHurt, "kong_pogodi_igraca");
+        mushroomEat    = Load(mushroomEat, "jede_gljivu_njam");
+        bossHitWeak    = Load(bossHitWeak, "igrac_pogodi_konga");
+        bossHitStrong  = Load(bossHitStrong, "igrac_pogodi_konga");
+        win            = Load(win, "level_clear");
+        lose           = Load(lose, "game_over");
+        playerDeath    = Load(playerDeath, "rip");
+    }
+
+    static AudioClip Load(AudioClip current, string fileName)
+    {
+        return current != null ? current : Resources.Load<AudioClip>("Audio/" + fileName);
     }
 
     // petlje sviraju samo dok traje igra (AudioSource ne staje sam kad je Time.timeScale = 0)

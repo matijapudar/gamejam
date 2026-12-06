@@ -2,8 +2,13 @@ using System;
 using UnityEngine;
 
 // Zajednicki enum-i za ceo tim.
+<<<<<<< HEAD
 public enum GameState { Title, Playing, Win, GameOver }
 public enum EffectType { Flip, Swap, Mirror, Ladders, Quake, HeavyFeet, Monochrome }
+=======
+public enum GameState { Title, Playing, Win, GameOver, Paused }
+public enum EffectType { Flip, Swap, Mirror, Ladders, Quake }
+>>>>>>> 96b3b7b94ac7c34dd7e61d4afb3ae47d65845bfd
 
 /// <summary>
 /// Centralno mesto za sve dogadjaje u igri (UGOVOR izmedju Dev A i Dev B).
